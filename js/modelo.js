@@ -35,6 +35,48 @@ export function editarLote(lotes, id, mudancas, n) {
   return gemeo ? { gravar: [{ ...gemeo, q: gemeo.q + qtd }], apagar: [id] } : { gravar: [mudado], apagar: [] };
 }
 
+// Lê o rodapé da carta: número de colecionador e, se aparecer, o código de uma das edições escolhidas.
+// Só vale número em um formato de rodapé, para não confundir com ano ou força/resistência.
+export function lerRodape(texto, codigos = []) {
+  const t = String(texto).toUpperCase();
+  const m = /(?<!\d)(\d{1,4}) ?\/ ?\d{2,4}(?!\d)/.exec(t)          // 123/281
+    || /(?:^|\s)[CURMLTSB] ?(\d{3,4})(?!\d)/.exec(t)                // R 0123
+    || /(?<!\d)(\d{3,4}) ?[CURMLTSB](?=\s|$)/.exec(t)                // 0123 R
+    || /(?<![\d\/])(0\d{2,3})(?![\d\/])/.exec(t);                    // 0123
+  if (!m || !+m[1]) return null;
+  const set = codigos.find(c => new RegExp(`(^|[^A-Z0-9])${c.toUpperCase()}( |EN|PT|[^A-Z0-9]|$)`, 'm').test(t)) || '';
+  return { num: String(+m[1]), set };
+}
+export const candidatas = (lido, cartas) => cartas.filter(c => c.num === lido.num && (!lido.set || c.s === lido.set));
+
+// Quanto o nome da carta aparece no texto lido (0 a 1), tolerando letras trocadas
+export function parecenca(nome, texto) {
+  const limpo = s => semAcento(s).replace(/[^a-z]/g, '');
+  const n = limpo(nome.split(' // ')[0]), t = limpo(texto);
+  if (!n || !t) return 0;
+  // Menor distância do nome a qualquer trecho do texto
+  let linha = Array.from({ length: n.length + 1 }, (_, i) => i), melhor = n.length;
+  for (const letra of t) {
+    const nova = [0];
+    for (let i = 1; i <= n.length; i++) nova[i] = Math.min(linha[i] + 1, nova[i - 1] + 1, linha[i - 1] + (n[i - 1] === letra ? 0 : 1));
+    linha = nova;
+    melhor = Math.min(melhor, linha[n.length]);
+  }
+  return 1 - melhor / n.length;
+}
+// Só aceita sozinho quando não há dúvida; número que o nome não confirma vira pergunta
+export function decidir(lido, titulo, cartas) {
+  const notas = new Map(cartas.map(c => [c, parecenca(c.n, titulo)]));
+  const porNumero = lido ? candidatas(lido, cartas) : [];
+  const certas = porNumero.filter(c => notas.get(c) >= 0.6);
+  if (certas.length) return certas.length === 1 ? { aceita: certas[0] } : { duvida: certas };
+  const maior = Math.max(0, ...notas.values());
+  const porNome = maior >= 0.8 ? cartas.filter(c => notas.get(c) === maior && c.n.length >= 4) : [];
+  if (porNumero.length) return { duvida: [...porNumero, ...porNome] };
+  if (!porNome.length) return null;
+  return porNome.length === 1 ? { aceita: porNome[0] } : { duvida: porNome };
+}
+
 export const precoDe = (carta, fin) => (carta ? (fin === 'foil' ? carta.usdf : fin === 'etched' ? carta.usde : carta.usd) : null) ?? null;
 
 export function resumo(lotes, cartas) {

@@ -244,3 +244,22 @@ dialog#grafico { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dv
 .valores { width: 100%; border-collapse: collapse; }
 .valores th, .valores td { text-align: left; padding: .35rem 0; border-bottom: 1px solid var(--linhas); }
 .valores th + th, .valores td + td { text-align: right; }
+
+/* ---------- scanner ---------- */
+#scanner { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--fundo); color: var(--texto); overflow: auto; }
+.sc-pagina { max-width: 34rem; margin: 0 auto; padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(2rem + env(safe-area-inset-bottom)); }
+.sc-camera { position: relative; height: 100%; overflow: hidden; background: #000; }
+.sc-camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sc-guia { position: absolute; left: 50%; top: 9dvh; transform: translateX(-50%); width: min(84vw, calc(52dvh * 63 / 88)); aspect-ratio: 63 / 88; border: 2px solid var(--destaque); border-radius: 4.5% / 3.4%; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45); }
+.sc-guia span { position: absolute; left: 3%; top: 89.5%; width: 52%; height: 9.5%; border: 1px dashed var(--texto); }
+.sc-alto { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: calc(.5rem + env(safe-area-inset-top)) .75rem .5rem; }
+.sc-baixo { position: absolute; left: 0; right: 0; bottom: 0; padding: .5rem .75rem calc(.5rem + env(safe-area-inset-bottom)); background: rgb(14 14 15 / .92); }
+.sc-baixo p { margin: .25rem 0; }
+.sc-lida, .sc-item { display: grid; grid-template-columns: 3rem 1fr auto; gap: .6rem; align-items: center; }
+.sc-item { grid-template-columns: 4rem 1fr; padding: .6rem 0; border-bottom: 1px solid var(--linhas); align-items: start; }
+.sc-campos { display: flex; flex-wrap: wrap; gap: .4rem; }
+.sc-campos .campo-rotulo { flex: 1 1 7rem; }
+#sc-escolha { position: absolute; inset: 0; overflow: auto; background: var(--fundo); }
+#sc-escolha .item .arte, .sc-pagina .item .arte { width: 3rem; flex: none; }
+.sc-alto .botao, .sc-lida .botao { white-space: nowrap; }
+#sc-conta { text-align: center; font-size: .875rem; }

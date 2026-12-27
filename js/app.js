@@ -1,5 +1,6 @@
 import * as db from './banco.js';
 import * as api from './fontes.js';
+import { criarScanner } from './scanner.js';
 import { lerCsv, mapear, formato, interpretar, numeroDecimal, exportarManaBox, exportarMoxfield, CAMPOS } from './csv.js';
 import { novoId, hoje, juntar, editarLote, precoDe, resumo, filtrar, agrupar, ordenar, progresso, semAcento, lembrarBackup, TIPOS, precoDesejo, fotografar, precoNaInclusao, noAlvo, parado, cabeNaPrioridade, desejoRepetido, variacao, MAX_PRIORIDADE, nomesNaPrioridade, FORMATOS, SECOES, grupoTipo, lerListaDeck, curva, conferirDeck, separarParaDeck, avisosDeck, terreno, faixaDeCusto, custoMana, agruparDeck, GRUPOS_DECK, ORDENS_DECK, semDestaque, temDestaque, destaca, validarBackup, PERIODOS, diasAntes, referencia, mudancas } from './modelo.js';
 
@@ -254,7 +255,7 @@ const TELAS = {
         : vazio('Lista vazia', 'Abra uma carta e use “Pôr numa lista”.', botao('ir', 'Buscar carta', 'data-tela="busca"', 'principal'))}`;
   },
 
-  busca: () => `${cabecalho('Busca', '', botao('ir', 'Edições', 'data-tela="edicoes"') + botao('ir', 'Produtos', 'data-tela="produtos"'))}
+  busca: () => `${cabecalho('Busca', '', botao('scanner', 'Scanner') + botao('ir', 'Edições', 'data-tela="edicoes"') + botao('ir', 'Produtos', 'data-tela="produtos"'))}
     <input class="campo" type="search" id="q" placeholder="Nome da carta (em inglês)" aria-label="Nome da carta" autocomplete="off" value="${esc(ui.texto)}"><div id="res">${resultadosBusca()}</div>`,
 
   edicoes: () => `${cabecalho('Edições', 'busca')}<input class="campo" type="search" id="q-edicao" placeholder="Nome ou código" aria-label="Procurar edição" value="${esc(ui.textoEdicao || '')}"><div id="res">${listaEdicoes()}</div>`,
@@ -1624,6 +1625,22 @@ const ACOES = {
   'desejo-qualquer': d => mudarArteDoDesejo(d.id, { versao: 'qualquer' }),
   tentar: () => ui.erro?.fn(),
 };
+
+// Cartas de uma edição, do aparelho ou do Scryfall
+async function carregarEdicao(codigo) {
+  const salvas = await db.meta('edicao:' + codigo);
+  let cartas = salvas?.map(id => S.cartas[id]).filter(Boolean);
+  if (!cartas?.length) {
+    cartas = await api.daEdicao(codigo);
+    if (!cartas.length) throw new Error('O Scryfall não tem cartas em papel desta edição.');
+    await salvar({ cartas, meta: { ['edicao:' + codigo]: cartas.map(c => c.id) } });
+  }
+  return cartas;
+}
+Object.assign(ACOES, criarScanner({
+  S, db, salvar, salvarMeta, botao, chip, seletor, entrada, esc, dinheiro, arte, avisar, redesenhar: () => desenhar(), edicaoNum, FIN, COND, IDIOMA, locaisDo, localPadrao, mov,
+  carregarEdicao, listaDeEdicoes: () => guardado('edicoes', api.edicoes),
+}).acoes);
 
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]');

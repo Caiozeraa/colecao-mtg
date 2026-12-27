@@ -1,0 +1,1 @@
+Leitor de texto usado pelo scanner, baixado de cdn.jsdelivr.net sem alterações:\ntesseract.js 7.0.0, tesseract.js-core 7.0.0 e @tesseract.js-data/eng 1.0.0.\nProjeto Tesseract (https://github.com/naptha/tesseract.js), licença Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0\n

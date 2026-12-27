@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Coleção">
 <meta name="theme-color" content="#0E0E0F">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://cards.scryfall.io data:; connect-src 'self' https://api.scryfall.com https://mtgjson.com https://cards.scryfall.io; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' https://cards.scryfall.io data:; connect-src 'self' https://api.scryfall.com https://mtgjson.com https://cards.scryfall.io; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Coleção</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="estilo.css">
@@ -22,6 +22,7 @@
 </nav>
 <dialog id="folha" aria-labelledby="folha-titulo"></dialog>
 <dialog id="grafico" aria-labelledby="grafico-titulo"></dialog>
+<dialog id="scanner" aria-labelledby="scanner-titulo"></dialog>
 <div id="aviso" role="status" aria-live="polite"></div>
 <input type="file" id="arquivo" hidden>
 <script type="module" src="js/app.js"></script>
