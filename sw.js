@@ -1,5 +1,5 @@
 // Guarda o aplicativo para abrir sem internet. Só funciona em https ou localhost.
-const APP = 'app-v18', IMAGENS = 'imagens-v2';
+const APP = 'app-v19', IMAGENS = 'imagens-v2';
 const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'manifest.webmanifest', 'js/app.js', 'js/banco.js', 'js/csv.js', 'js/fontes.js', 'js/modelo.js', 'tipos/Marcellus-Regular.ttf', 'tipos/InterVariable.woff2', 'tipos/OFL-Marcellus.txt', 'tipos/OFL-Inter.txt'];
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())));
 // Apaga as versões antigas, para nunca abrir sem internet com código velho

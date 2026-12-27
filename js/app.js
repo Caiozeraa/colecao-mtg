@@ -22,7 +22,7 @@ const S = { lotes: [], cartas: {}, locais: {}, estrelas: new Set(), ajustes: { f
 const semFiltro = () => ({ texto: '', foil: false, estrela: false, cor: '', raridade: '', tipo: '', edicao: '' });
 const ui = { periodo: 'ultima', abertas: new Set(), grafico: 'tudo', tela: 'inicio', arg: null, vista: 'fichario', f: semFiltro(), ordem: 'valor', limite: 60, texto: '', posse: 'todas', tipoProduto: 'Commander Deck', carregando: null, erro: null, curva: null, destaque: semDestaque() };
 let importacao = null, revisao = null;
-const cache = {};
+const cache = { offline: {} }; // offline: edições baixadas, com o dia dos preços
 
 async function carregar() {
   await db.abrir();
@@ -33,6 +33,7 @@ async function carregar() {
     if (v !== undefined) S[k] = k === 'ajustes' ? { ...S.ajustes, ...v } : v;
   }
   S.estrelas = new Set(await db.meta('estrelas') || []);
+  for (const m of await db.tudo('meta')) if (m.k.startsWith('offline:')) cache.offline[m.k.slice(8)] = m.v;
   S.historico = (await db.tudo('meta')).filter(m => m.k.startsWith('precos:')).map(m => ({ data: m.k.slice(7), ...m.v })).sort((a, b) => a.data.localeCompare(b.data));
 }
 
@@ -269,6 +270,8 @@ const TELAS = {
     return `${cabecalho(cartas[0]?.sn || codigo.toUpperCase(), 'edicoes')}
       <progress max="${p.total}" value="${p.tenho}"></progress>
       <p class="fraco num">Tenho ${p.tenho} de ${p.total} · ${dinheiro(r.usd)}</p>
+      <p class="fraco num" id="baixada">${cache.offline[codigo] ? '✓ Disponível sem internet · preços de ' + dataBR(cache.offline[codigo]) : ''}</p>
+      <p>${botao('baixar-edicao', cache.offline[codigo] ? 'Atualizar o que foi baixado' : 'Baixar para usar sem internet', `data-id="${codigo}"`)}</p>
       <div class="fila">${[['todas', 'Todas'], ['tenho', 'Tenho'], ['faltam', 'Faltam']].map(([k, v]) => chip('posse', v, ui.posse === k, `data-k="${k}"`)).join('')}</div>
       <div class="grade">${vistas.slice(0, ui.limite).map(c => {
         const q = lotes.filter(l => l.carta === c.id).reduce((a, l) => a + l.q, 0);
@@ -754,7 +757,7 @@ function listaEdicoes() {
   const meus = {};
   for (const l of S.lotes) (meus[S.cartas[l.carta].s] ||= new Set()).add(S.cartas[l.carta].num);
   const achadas = cache.edicoes.filter(e => !q || semAcento(e.n + ' ' + e.s).includes(q));
-  return `<ul class="lista">${achadas.slice(0, ui.limite).map(e => `<li><button class="item ${meus[e.s] ? '' : 'apagado'}" data-a="edicao" data-id="${e.s}"><div><div>${esc(e.n)}</div><div class="fraco num">${e.s.toUpperCase()} · ${dataBR(e.data)}</div></div><span class="num">${meus[e.s]?.size || 0} de ${e.total}</span></button></li>`).join('')}</ul>${mais(achadas.length) || (achadas.length ? '' : vazio('Nenhuma edição', 'Confira o nome ou o código.'))}`;
+  return `<ul class="lista">${achadas.slice(0, ui.limite).map(e => `<li><button class="item ${meus[e.s] ? '' : 'apagado'}" data-a="edicao" data-id="${e.s}"><div><div>${esc(e.n)}</div><div class="fraco num">${e.s.toUpperCase()} · ${dataBR(e.data)}${cache.offline[e.s] ? ' · ✓ sem internet' : ''}</div></div><span class="num">${meus[e.s]?.size || 0} de ${e.total}</span></button></li>`).join('')}</ul>${mais(achadas.length) || (achadas.length ? '' : vazio('Nenhuma edição', 'Confira o nome ou o código.'))}`;
 }
 
 function listaProdutos() {
@@ -1033,10 +1036,15 @@ async function abrirImpressoes(nome) {
   folha.innerHTML = `<div class="fechar">${botao('fechar', 'Fechar')}</div><h2 id="folha-titulo">${esc(nome)}</h2><p>Procurando impressões…</p>`;
   abrirFolha();
   try {
-    const cartas = await api.impressoes(nome);
-    await salvar({ cartas });
+    let cartas, semRede = false;
+    try { cartas = await api.impressoes(nome); await salvar({ cartas }); }
+    catch (e) {
+      cartas = Object.values(S.cartas).filter(c => c.n === nome);
+      if (!cartas.length) throw e;
+      semRede = true;
+    }
     folha.innerHTML = `<div class="fechar">${botao('fechar', 'Fechar')}</div><h2 id="folha-titulo">${esc(nome)}</h2>
-      <p class="fraco">${cartas.length} impressões</p><ul class="lista">${cartas.map(c => {
+      <p class="fraco">${semRede ? `Sem internet: ${cartas.length} ${cartas.length === 1 ? 'impressão guardada' : 'impressões guardadas'} no aparelho.` : `${cartas.length} impressões`}</p><ul class="lista">${cartas.map(c => {
         const q = S.lotes.filter(l => l.carta === c.id).reduce((a, l) => a + l.q, 0);
         return `<li class="par"><button class="item" data-a="carta" data-id="${c.id}">${arte(c)}<div><div>${esc(c.sn)}</div><div class="fraco num">${c.s.toUpperCase()} ${esc(c.num)} · ${dinheiro(c.usd ?? c.usdf ?? c.usde)}</div>${q ? `<div class="tenho">✓ ${q}×</div>` : ''}</div></button>${botao('mais-um', '+', `data-id="${c.id}" aria-label="Adicionar"`)}</li>`;
       }).join('')}</ul>`;
@@ -1261,35 +1269,63 @@ async function conferirImagens() {
   const { todas, faltam } = await imagensQueFaltam();
   avisoImagens(!todas.length ? 'Nenhuma carta com imagem ainda.' : `${todas.length - faltam.length} de ${todas.length} guardadas neste aparelho.`);
 }
+// Guarda as imagens que ainda faltam e devolve quantas falharam.
+async function guardarImagens(urls, andamento) {
+  const c = await caches.open(IMAGENS);
+  const guardadas = new Set((await c.keys()).map(r => r.url));
+  const faltam = urls.filter(u => !guardadas.has(u));
+  let prox = 0, feitas = 0, erros = 0, seguidos = 0;
+  // 6 de cada vez; desiste se a rede cair, em vez de tentar milhares de vezes
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (prox < faltam.length && seguidos < 12) {
+      const u = faltam[prox++];
+      try {
+        const r = await fetch(u, { mode: 'cors' });
+        if (!r.ok) throw new Error(r.status);
+        await c.put(u, r);
+        seguidos = 0;
+      } catch { erros++; seguidos++; }
+      andamento(++feitas, faltam.length);
+    }
+  }));
+  return erros + faltam.length - feitas;
+}
 async function baixarImagens() {
   if (baixandoImagens || !window.caches) return;
   baixandoImagens = true;
   try {
-    const c = await caches.open(IMAGENS);
-    const { faltam } = await imagensQueFaltam();
-    let prox = 0, feitas = 0, erros = 0, seguidos = 0;
-    // 6 de cada vez; desiste se a rede cair, em vez de tentar milhares de vezes
-    await Promise.all(Array.from({ length: 6 }, async () => {
-      while (prox < faltam.length && seguidos < 12) {
-        const u = faltam[prox++];
-        try {
-          const r = await fetch(u, { mode: 'cors' });
-          if (!r.ok) throw new Error(r.status);
-          await c.put(u, r);
-          seguidos = 0;
-        } catch { erros++; seguidos++; }
-        avisoImagens(`Baixando ${++feitas} de ${faltam.length}… deixe o app aberto.`);
-      }
-    }));
+    const erros = await guardarImagens(urlsImagens(), (i, n) => avisoImagens(`Baixando ${i} de ${n}… deixe o app aberto.`));
     baixandoImagens = false;
     await conferirImagens();
     if (erros) avisoImagens(`${cache.imagens} Algumas falharam: confira a internet e toque de novo.`);
+  } finally { baixandoImagens = false; }
+}
+// Dados, preços de hoje e miniaturas de uma edição inteira
+async function baixarEdicao(codigo) {
+  if (!window.caches) return avisar('Este endereço não permite guardar imagens (precisa de https).');
+  if (baixandoImagens) return avisar('Já há um download em andamento.');
+  if (!navigator.onLine) return avisar('Precisa de internet para baixar.');
+  baixandoImagens = true;
+  const dizer = texto => { if (ui.tela === 'edicao' && cache.edicao?.codigo === codigo && $('#baixada')) $('#baixada').textContent = texto; };
+  try {
+    dizer('Baixando as cartas e os preços…');
+    const cartas = await api.daEdicao(codigo);
+    if (!cartas.length) throw new Error('O Scryfall não respondeu com as cartas desta edição.');
+    await salvar({ cartas, meta: { ['edicao:' + codigo]: cartas.map(c => c.id) } });
+    const erros = await guardarImagens([...new Set(cartas.map(c => c.sm).filter(Boolean))], (i, n) => dizer(`Baixando ${i} de ${n} imagens… deixe o app aberto.`));
+    if (erros) return dizer(`Faltaram ${erros} imagens. Confira a internet e toque de novo.`);
+    cache.offline[codigo] = hoje();
+    await db.gravar({ meta: { ['offline:' + codigo]: hoje() } });
+    if (cache.edicao?.codigo === codigo) cache.edicao.cartas = cartas;
+    if (ui.tela === 'edicao' && !folha.open) { const y = scrollY; desenhar(); scrollTo(0, y); }
+    avisar('Coleção disponível sem internet');
   } finally { baixandoImagens = false; }
 }
 
 /* ---------- ações ---------- */
 const ACOES = {
   ir: d => ir(d.tela, d.arg || null),
+  'baixar-edicao': d => baixarEdicao(d.id),
   'baixar-imagens': () => baixarImagens().catch(e => { console.error(e); avisoImagens('Não deu para baixar: pode faltar espaço no aparelho.'); }),
   periodo: d => { ui.periodo = d.k; atrasDaFolha(); },
   grafico: () => { graf.showModal(); desenharGrafico(); },
