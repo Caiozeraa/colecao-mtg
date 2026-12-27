@@ -337,6 +337,8 @@ const TELAS = {
     <h2>Preços</h2><p class="fraco">Scryfall (TCGplayer), em dólar.${S.precosDe ? ' Atualizados em ' + dataBR(S.precosDe) + '.' : ''}</p>
     <p>${botao('atualizar-precos', 'Atualizar preços agora')}</p>
     ${seletor('a-moeda', 'Moeda do valor pago e dos arquivos sem moeda', { BRL: 'Real (R$)', USD: 'Dólar (US$)' }, S.ajustes.moeda)}
+    <h2>Imagens sem internet</h2><p class="fraco" id="imagens">${cache.imagens || 'Conferindo…'}</p>
+    <p>${botao('baixar-imagens', 'Baixar imagens das cartas')}</p>
     <h2>Armazenamento</h2><p class="fraco" id="persist">${cache.persist || 'Conferindo…'}</p>
     <p class="fraco">Aplicativo não oficial de fã, permitido pela política de conteúdo de fãs. Não aprovado nem endossado pela Wizards. Partes do material são propriedade da Wizards of the Coast. ©Wizards of the Coast LLC.</p>`,
 
@@ -943,7 +945,7 @@ function ir(nome, arg = null) {
   if ((nome === 'produtos' || nome === 'precons') && !cache.produtos) return abrirProdutos();
   if (nome === 'edicoes' && !cache.edicoes) return abrirEdicoes();
   desenhar();
-  if (nome === 'ajustes') conferirArmazenamento();
+  if (nome === 'ajustes') { conferirArmazenamento(); conferirImagens().catch(console.error); }
   if (nome === 'deck') completarDeck(arg).catch(console.error);
 }
 // Executa algo que depende da internet, com carregando e erro.
@@ -1237,9 +1239,58 @@ async function conferirArmazenamento() {
   if ($('#persist')) $('#persist').textContent = texto;
 }
 
+/* ---------- imagens sem internet ---------- */
+const IMAGENS = 'imagens-v2'; // o mesmo nome usado em sw.js
+let baixandoImagens = false;
+function urlsImagens() {
+  const ids = [...S.lotes.map(l => l.carta), ...locaisDo('lista').flatMap(l => Object.keys(l.itens)), ...locaisDo('deck').flatMap(l => l.itens.map(i => i.carta)), ...S.desejos.map(d => d.carta)];
+  return [...new Set(ids.map(id => S.cartas[id]?.sm).filter(Boolean))];
+}
+async function imagensQueFaltam() {
+  const guardadas = new Set((await (await caches.open(IMAGENS)).keys()).map(r => r.url));
+  const todas = urlsImagens();
+  return { todas, faltam: todas.filter(u => !guardadas.has(u)) };
+}
+function avisoImagens(texto) {
+  cache.imagens = texto;
+  if ($('#imagens')) $('#imagens').textContent = texto;
+}
+async function conferirImagens() {
+  if (baixandoImagens) return;
+  if (!window.caches) return avisoImagens('Este endereço não permite guardar imagens (precisa de https).');
+  const { todas, faltam } = await imagensQueFaltam();
+  avisoImagens(!todas.length ? 'Nenhuma carta com imagem ainda.' : `${todas.length - faltam.length} de ${todas.length} guardadas neste aparelho.`);
+}
+async function baixarImagens() {
+  if (baixandoImagens || !window.caches) return;
+  baixandoImagens = true;
+  try {
+    const c = await caches.open(IMAGENS);
+    const { faltam } = await imagensQueFaltam();
+    let prox = 0, feitas = 0, erros = 0, seguidos = 0;
+    // 6 de cada vez; desiste se a rede cair, em vez de tentar milhares de vezes
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      while (prox < faltam.length && seguidos < 12) {
+        const u = faltam[prox++];
+        try {
+          const r = await fetch(u, { mode: 'cors' });
+          if (!r.ok) throw new Error(r.status);
+          await c.put(u, r);
+          seguidos = 0;
+        } catch { erros++; seguidos++; }
+        avisoImagens(`Baixando ${++feitas} de ${faltam.length}… deixe o app aberto.`);
+      }
+    }));
+    baixandoImagens = false;
+    await conferirImagens();
+    if (erros) avisoImagens(`${cache.imagens} Algumas falharam: confira a internet e toque de novo.`);
+  } finally { baixandoImagens = false; }
+}
+
 /* ---------- ações ---------- */
 const ACOES = {
   ir: d => ir(d.tela, d.arg || null),
+  'baixar-imagens': () => baixarImagens().catch(e => { console.error(e); avisoImagens('Não deu para baixar: pode faltar espaço no aparelho.'); }),
   periodo: d => { ui.periodo = d.k; atrasDaFolha(); },
   grafico: () => { graf.showModal(); desenharGrafico(); },
   'grafico-fechar': () => graf.close(),
