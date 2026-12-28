@@ -774,7 +774,8 @@ function listaProdutos() {
 }
 
 // Empurrando a linha para a esquerda aparece o botão de apagar (rolagem nativa, sem código de toque)
-const deslizavel = (id, acao, bloco) => `<div class="desliza">${bloco}${botao(acao, 'Apagar', `data-id="${id}"`, 'apagar-lado')}</div>`;
+const LIXEIRA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+const deslizavel = (id, acao, bloco) => `<div class="desliza">${bloco}${botao(acao, LIXEIRA, `data-id="${id}" aria-label="Apagar"`, 'apagar-lado')}</div>`;
 
 // Precons que a pessoa tem. Os criados antes desta aba não têm a marca: valem os de Commander que entraram na coleção.
 function meusPrecons() {
@@ -1041,8 +1042,8 @@ function abrirCarta(id) {
         ${botao('um', '+', `data-id="${id}" data-fin="${f}" aria-label="Adicionar ${nomeFin(c, f)}" ${existe ? '' : 'disabled'}`)}</div>`;
     }).join('')}
     <h2>Onde está</h2>
-    <ul class="lista">${lotes.map(l => `<li class="par"><div class="item num"><div>${l.q}× em ${esc(S.locais[l.local]?.nome)}${l.pagina ? ', pág. ' + esc(l.pagina) : ''}<div class="fraco">${nomeFin(c, l.fin)} · ${IDIOMA[l.idioma] || esc(l.idioma)} · ${COND[l.cond]}<br>
-      ${l.precoInc ? 'Ao adicionar: ' + dinheiro(l.precoInc.v, l.precoInc.moeda) : 'Sem preço ao adicionar'} · ${l.pago ? 'Pago: ' + dinheiro(l.pago.v, l.pago.moeda) : 'valor pago não informado'}</div></div></div><div class="pilha">${botao('editar', 'Editar', `data-id="${l.id}"`)}${botao('lote-edicoes', 'Trocar edição', `data-id="${l.id}"`)}</div></li>`).join('') || '<li class="item">Nenhuma cópia desta impressão</li>'}</ul>
+    <ul class="lista">${lotes.map(l => `<li><div class="desliza"><div class="par"><div class="item num"><div>${l.q}× em ${esc(S.locais[l.local]?.nome)}${l.pagina ? ', pág. ' + esc(l.pagina) : ''}<div class="fraco">${nomeFin(c, l.fin)} · ${IDIOMA[l.idioma] || esc(l.idioma)} · ${COND[l.cond]}<br>
+      ${l.precoInc ? 'Ao adicionar: ' + dinheiro(l.precoInc.v, l.precoInc.moeda) : 'Sem preço ao adicionar'} · ${l.pago ? 'Pago: ' + dinheiro(l.pago.v, l.pago.moeda) : 'valor pago não informado'}</div></div></div><div class="pilha">${botao('editar', 'Editar', `data-id="${l.id}"`)}${botao('lote-edicoes', 'Trocar edição', `data-id="${l.id}"`)}</div></div>${botao('apagar-lote', LIXEIRA, `data-id="${l.id}" aria-label="Apagar"`, 'apagar-lado')}</div></li>`).join('') || '<li class="item">Nenhuma cópia desta impressão</li>'}</ul>
     <div class="linha">${desejoRepetido(S.desejos, c.n, id) ? botao('detalhes', '♥ Nos desejos', `data-id="${desejoRepetido(S.desejos, c.n, id).id}"`, 'principal') : botao('desejar', '♡ Desejar', `data-nome="${esc(c.n)}" data-id="${id}"`, 'principal')}${botao('estrela', S.estrelas.has(id) ? '★ Destacada' : '☆ Destacar', `data-id="${id}" aria-pressed="${S.estrelas.has(id)}"`)}${botao('por-deck', 'Pôr num deck', `data-id="${id}"`)}${botao('por-lista', 'Pôr numa lista', `data-id="${id}"`)}${botao('impressoes', 'Todas as impressões', `data-nome="${esc(c.n)}"`)}</div>`;
   abrirFolha();
 }

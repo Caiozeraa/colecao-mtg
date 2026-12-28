@@ -1,5 +1,5 @@
 // Guarda o aplicativo para abrir sem internet. Só funciona em https ou localhost.
-const APP = 'app-v26', IMAGENS = 'imagens-v2', OCR = 'ocr-7.0.0';
+const APP = 'app-v27', IMAGENS = 'imagens-v2', OCR = 'ocr-7.0.0';
 // O leitor de texto é grande e quase não muda: fica num depósito próprio, baixado uma vez só
 const LEITOR = ['ocr/tesseract.min.js', 'ocr/worker.min.js', 'ocr/tesseract-core-simd-lstm.wasm.js', 'ocr/eng.traineddata.gz'];
 const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'manifest.webmanifest', 'js/app.js', 'js/banco.js', 'js/csv.js', 'js/fontes.js', 'js/modelo.js', 'js/scanner.js', 'js/selados.js', 'js/leitor.js', 'tipos/Marcellus-Regular.ttf', 'tipos/InterVariable.woff2', 'tipos/OFL-Marcellus.txt', 'tipos/OFL-Inter.txt'];
