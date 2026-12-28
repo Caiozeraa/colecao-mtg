@@ -269,10 +269,19 @@ dialog#grafico { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dv
 #sc-conta { text-align: center; font-size: .875rem; }
 
 .desejo a { color: var(--texto); text-underline-offset: .2em; }
-
-.desliza { display: flex; flex: none; align-self: stretch !important; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; border-radius: .9rem; }
-.desliza::-webkit-scrollbar { display: none; }
-.desliza > .bloco { flex: 0 0 100%; scroll-snap-align: start; }
-.desliza > .apagar-lado { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 4.5rem; margin-left: .5rem; scroll-snap-align: end; border-radius: .9rem; color: var(--queda); border-color: var(--queda); }
-.desliza > .par { flex: 0 0 100%; scroll-snap-align: start; }
+.desliza { display: flex; flex: none; align-self: stretch !important; overflow: hidden; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border-radius: .9rem; }
+.desliza > * { transform: translateX(var(--x, 0px)); transition: transform .18s; }
+.desliza.arrastando > * { transition: none; }
+.desliza > .bloco, .desliza > .par { flex: 0 0 100%; min-width: 0; }
+.desliza > .apagar-lado { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 4.5rem; margin-left: .5rem; border-radius: .9rem; color: var(--queda); border-color: var(--queda); }
+/* Pelo teclado, a lixeira aparece quando recebe o foco */
+.desliza > .apagar-lado:focus-visible { transform: translateX(-5rem); }
 .lista li > .desliza { border-radius: 0; }
+
+.botao.desejada { color: var(--destaque); border-color: var(--destaque); }
+.botao.coracao { font-size: 1.35rem; min-width: 3.25rem; line-height: 1; }
+.com-limpar { position: relative; }
+.com-limpar input { width: 100%; padding-right: 3rem; }
+.com-limpar input::-webkit-search-cancel-button { display: none; }
+.limpar { position: absolute; right: .25rem; top: 50%; transform: translateY(-50%); width: 2.75rem; height: 2.75rem; background: none; border: 0; color: var(--texto-2); font-size: 1.1rem; }
+.limpar[hidden] { display: none; }

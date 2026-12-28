@@ -2,6 +2,8 @@ import * as db from './banco.js';
 import * as api from './fontes.js';
 import { criarScanner } from './scanner.js';
 import { criarSelados } from './selados.js';
+import './deslizar.js';
+import './limpar.js';
 import { lerCsv, mapear, formato, interpretar, numeroDecimal, exportarManaBox, exportarMoxfield, CAMPOS } from './csv.js';
 import { novoId, hoje, juntar, editarLote, precoDe, resumo, filtrar, agrupar, ordenar, progresso, semAcento, lembrarBackup, TIPOS, precoDesejo, fotografar, precoNaInclusao, noAlvo, parado, cabeNaPrioridade, desejoRepetido, variacao, MAX_PRIORIDADE, nomesNaPrioridade, FORMATOS, SECOES, grupoTipo, lerListaDeck, curva, conferirDeck, separarParaDeck, avisosDeck, terreno, faixaDeCusto, custoMana, agruparDeck, GRUPOS_DECK, ORDENS_DECK, semDestaque, temDestaque, destaca, validarBackup, PERIODOS, diasAntes, referencia, mudancas } from './modelo.js';
 
@@ -737,6 +739,9 @@ function gradeFichario(lotes) {
       <div class="legenda num"><span>${g.c.s.toUpperCase()} ${esc(g.c.num)}${g.fin === 'nonfoil' ? '' : ' ' + nomeFin(g.c, g.fin)}</span><span>${dinheiro(precoDe(g.c, g.fin))}</span></div></button>`).join('')}</div>${mais(grupos.length)}`;
 }
 
+// Coração cheio e dourado quando o nome já está nos desejos
+const desejada = nome => S.desejos.some(d => d.nome === nome);
+const botaoDesejar = nome => botao('desejar', desejada(nome) ? '♥ Nos desejos' : '♡ Desejar', `data-nome="${esc(nome)}"`, desejada(nome) ? 'desejada' : '');
 function resultadosBusca() {
   const q = semAcento(ui.texto.trim());
   if (q.length < 2) return vazio('Tenho essa carta?', 'Digite o nome para ver quantas cópias você tem e onde estão.');
@@ -748,12 +753,12 @@ function resultadosBusca() {
   const minhas = [...porNome].sort((a, b) => a[0].localeCompare(b[0])).slice(0, 30).map(([nome, lotes]) => `
     <h2>${esc(nome)}</h2><div class="tenho num">✓ Você tem ${copias(lotes.reduce((a, l) => a + l.q, 0))}</div>
     <ul class="lista">${lotes.map(l => { const c = S.cartas[l.carta]; return `<li><button class="item" data-a="carta" data-id="${c.id}">${arte(c)}<div><div>${esc(c.sn)}</div><div class="fraco num">${c.s.toUpperCase()} ${esc(c.num)}${l.fin === 'nonfoil' ? '' : ' · ' + nomeFin(c, l.fin)} · ${l.q}× em ${esc(S.locais[l.local]?.nome)}</div></div><span class="num">${dinheiro(precoDe(c, l.fin))}</span></button></li>`; }).join('')}</ul>
-    <p class="linha">${botao('impressoes', 'Outras impressões', `data-nome="${esc(nome)}"`)}${botao('desejar', '♡ Desejar', `data-nome="${esc(nome)}"`)}</p>`).join('');
+    <p class="linha">${botao('impressoes', 'Outras impressões', `data-nome="${esc(nome)}"`)}${botaoDesejar(nome)}</p>`).join('');
   let outras;
   if (!cache.nomes) outras = '<p class="fraco">O índice de nomes ainda não foi baixado. Conecte à internet uma vez.</p>';
   else {
     const achados = cache.nomes.filter(n => !porNome.has(n) && semAcento(n).includes(q)).slice(0, 12);
-    outras = achados.length ? `<h2>Você não tem</h2><ul class="lista">${achados.map(n => `<li class="par"><button class="item" data-a="impressoes" data-nome="${esc(n)}"><div>${esc(n)}</div><span class="fraco">0 cópias ›</span></button>${botao('desejar', '♡', `data-nome="${esc(n)}" aria-label="Desejar ${esc(n)}"`)}</li>`).join('')}</ul>` : '';
+    outras = achados.length ? `<h2>Você não tem</h2><ul class="lista">${achados.map(n => `<li class="par"><button class="item" data-a="impressoes" data-nome="${esc(n)}"><div>${esc(n)}</div><span class="fraco">0 cópias ›</span></button>${botao('desejar', desejada(n) ? '♥' : '♡', `data-nome="${esc(n)}" aria-label="${desejada(n) ? 'Nos desejos' : 'Desejar'}: ${esc(n)}"`, desejada(n) ? 'coracao desejada' : 'coracao')}</li>`).join('')}</ul>` : '';
   }
   return minhas + outras || vazio('Nada encontrado', 'Confira a grafia do nome em inglês.');
 }
@@ -773,7 +778,7 @@ function listaProdutos() {
   return `<ul class="lista">${achados.slice(0, ui.limite).map(p => `<li><button class="item" data-a="produto" data-id="${esc(p.arquivo)}"><div><div>${esc(p.n)}</div><div class="fraco num">${p.s.toUpperCase()} · ${esc(p.tipo)} · ${dataBR(p.data)}</div></div></button></li>`).join('')}</ul>${mais(achados.length) || (achados.length ? '' : vazio('Nenhum produto', 'Tente outro tipo ou nome.'))}`;
 }
 
-// Empurrando a linha para a esquerda aparece o botão de apagar (rolagem nativa, sem código de toque)
+// Empurrando a linha para a esquerda aparece o botão de apagar (gesto em deslizar.js)
 const LIXEIRA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
 const deslizavel = (id, acao, bloco) => `<div class="desliza">${bloco}${botao(acao, LIXEIRA, `data-id="${id}" aria-label="Apagar"`, 'apagar-lado')}</div>`;
 
@@ -1044,7 +1049,7 @@ function abrirCarta(id) {
     <h2>Onde está</h2>
     <ul class="lista">${lotes.map(l => `<li><div class="desliza"><div class="par"><div class="item num"><div>${l.q}× em ${esc(S.locais[l.local]?.nome)}${l.pagina ? ', pág. ' + esc(l.pagina) : ''}<div class="fraco">${nomeFin(c, l.fin)} · ${IDIOMA[l.idioma] || esc(l.idioma)} · ${COND[l.cond]}<br>
       ${l.precoInc ? 'Ao adicionar: ' + dinheiro(l.precoInc.v, l.precoInc.moeda) : 'Sem preço ao adicionar'} · ${l.pago ? 'Pago: ' + dinheiro(l.pago.v, l.pago.moeda) : 'valor pago não informado'}</div></div></div><div class="pilha">${botao('editar', 'Editar', `data-id="${l.id}"`)}${botao('lote-edicoes', 'Trocar edição', `data-id="${l.id}"`)}</div></div>${botao('apagar-lote', LIXEIRA, `data-id="${l.id}" aria-label="Apagar"`, 'apagar-lado')}</div></li>`).join('') || '<li class="item">Nenhuma cópia desta impressão</li>'}</ul>
-    <div class="linha">${desejoRepetido(S.desejos, c.n, id) ? botao('detalhes', '♥ Nos desejos', `data-id="${desejoRepetido(S.desejos, c.n, id).id}"`, 'principal') : botao('desejar', '♡ Desejar', `data-nome="${esc(c.n)}" data-id="${id}"`, 'principal')}${botao('estrela', S.estrelas.has(id) ? '★ Destacada' : '☆ Destacar', `data-id="${id}" aria-pressed="${S.estrelas.has(id)}"`)}${botao('por-deck', 'Pôr num deck', `data-id="${id}"`)}${botao('por-lista', 'Pôr numa lista', `data-id="${id}"`)}${botao('impressoes', 'Todas as impressões', `data-nome="${esc(c.n)}"`)}</div>`;
+    <div class="linha">${desejoRepetido(S.desejos, c.n, id) ? botao('detalhes', '♥ Nos desejos', `data-id="${desejoRepetido(S.desejos, c.n, id).id}"`, 'principal desejada') : botao('desejar', '♡ Desejar', `data-nome="${esc(c.n)}" data-id="${id}"`, 'principal')}${botao('estrela', S.estrelas.has(id) ? '★ Destacada' : '☆ Destacar', `data-id="${id}" aria-pressed="${S.estrelas.has(id)}"`)}${botao('por-deck', 'Pôr num deck', `data-id="${id}"`)}${botao('por-lista', 'Pôr numa lista', `data-id="${id}"`)}${botao('impressoes', 'Todas as impressões', `data-nome="${esc(c.n)}"`)}</div>`;
   abrirFolha();
 }
 function abrirFolha() { if (!folha.open) { folha.showModal(); folha.scrollTop = 0; } }
@@ -1630,7 +1635,10 @@ const ACOES = {
   },
   async desejar(d) {
     await desejar(d.nome, d.id || null);
-    if (folha.open && d.id) abrirCarta(d.id); else redesenhar();
+    if (folha.open && d.id) return abrirCarta(d.id);
+    // Na busca, redesenha só os resultados, para o teclado não fechar
+    const res = ui.tela === 'busca' && $('#res');
+    if (res) res.innerHTML = resultadosBusca(); else redesenhar();
   },
   detalhes: d => detalhesFolha(d.id),
   async 'salvar-desejo'(dados) {
