@@ -12,6 +12,7 @@ const dataBR = iso => iso ? iso.slice(0, 10).split('-').reverse().join('/') : ''
 const copias = n => n === 1 ? '1 cópia' : n.toLocaleString('pt-BR') + ' cópias';
 
 const FIN = { nonfoil: 'Normal', foil: 'Foil', etched: 'Etched' };
+const nomeFin = (c, f) => (f === 'foil' && c?.surge ? 'Surge Foil' : FIN[f] || f);
 const COND = { mint: 'Mint', near_mint: 'Near Mint', excellent: 'Excellent', good: 'Good', light_played: 'Light Played', played: 'Played', poor: 'Poor', damaged: 'Danificada' };
 const IDIOMA = { en: 'Inglês', pt: 'Português', es: 'Espanhol', fr: 'Francês', de: 'Alemão', it: 'Italiano', ja: 'Japonês', ko: 'Coreano', ru: 'Russo', zhs: 'Chinês simpl.', zht: 'Chinês trad.', ph: 'Phyrexiano' };
 const RARIDADE = { common: 'Comum', uncommon: 'Incomum', rare: 'Rara', mythic: 'Mítica', special: 'Especial', bonus: 'Bônus' };
@@ -70,7 +71,7 @@ async function adicionar(carta, fin) {
   const novo = { carta: carta.id, fin, idioma: S.ajustes.idioma, cond: S.ajustes.cond, local: local.id, precoInc: p == null ? null : { v: p, moeda: 'USD' }, pago: null, q: 1, data: hoje() };
   S.cartas[carta.id] = carta;
   await salvar({ gravarLotes: juntar(S.lotes, [novo]), cartas: [carta], movimentos: [mov('entrada', novo, 1)] });
-  avisar(`${carta.n} (${FIN[fin]}) em ${local.nome}`);
+  avisar(`${carta.n} (${nomeFin(carta, fin)}) em ${local.nome}`);
 }
 async function retirar(loteId) {
   const l = S.lotes.find(x => x.id === loteId);
@@ -102,7 +103,7 @@ function delta(v) {
 const NOME_PERIODO = { ultima: 'Última vez', 7: '7 dias', 30: '30 dias', 90: '90 dias' };
 const linhaCarta = (i, direita) => {
   const c = S.cartas[i.carta];
-  return `<li><button class="item" data-a="carta" data-id="${c.id}">${arte(c)}<div><div>${esc(c.n)}</div><div class="fraco num">${esc(edicaoNum(c))}${i.fin === 'nonfoil' ? '' : ' · ' + FIN[i.fin]} · ${i.q}×</div></div><div class="fim num">${direita}</div></button></li>`;
+  return `<li><button class="item" data-a="carta" data-id="${c.id}">${arte(c)}<div><div>${esc(c.n)}</div><div class="fraco num">${esc(edicaoNum(c))}${i.fin === 'nonfoil' ? '' : ' · ' + nomeFin(c, i.fin)} · ${i.q}×</div></div><div class="fim num">${direita}</div></button></li>`;
 };
 const gaveta = (k, titulo, corpo) => `<details class="gaveta" data-gaveta="${k}" ${ui.abertas.has(k) ? 'open' : ''}><summary>${titulo}</summary>${corpo}</details>`;
 
@@ -542,7 +543,7 @@ async function trocarEdicaoDoLote(id, novaId, quantas) {
         : `Esse preço é da ${esc(edicaoNum(velha))}, e a ${esc(edicaoNum(c))} não tem preço disponível hoje.`,
       extras: [n > 1 ? `Vale para ${copias(n)}.` : '',
         l.pago ? `O valor que você pagou (${dinheiro(l.pago.v, l.pago.moeda)}) não muda.` : '',
-        fin === l.fin ? '' : `O acabamento também muda: ${FIN[l.fin] || l.fin} → ${FIN[fin] || fin}.`].filter(Boolean),
+        fin === l.fin ? '' : `O acabamento também muda: ${nomeFin(velha, l.fin)} → ${nomeFin(c, fin)}.`].filter(Boolean),
       cancelar: botao('lote-edicoes', 'Voltar', `data-id="${id}"`),
       confirmar: () => trocarEdicaoDoLote(id, novaId, n),
     });
@@ -558,7 +559,7 @@ async function trocarEdicaoDoLote(id, novaId, quantas) {
     await salvarMeta('locais');
   }
   atrasDaFolha(); abrirCarta(novaId); folha.scrollTop = 0;
-  avisar(`Agora é ${edicaoNum(c)}${fin === l.fin ? '' : ' · ' + (FIN[fin] || fin)}`);
+  avisar(`Agora é ${edicaoNum(c)}${fin === l.fin ? '' : ' · ' + nomeFin(c, fin)}`);
 }
 function edicoesDoDesejo(id) {
   const d = desejoPor(id);
@@ -729,7 +730,7 @@ function gradeFichario(lotes) {
   return `<p class="fraco num">${copias(r.n)} · ${dinheiro(r.usd)}${r.comPago ? ` · pago ${pago} em ${r.comPago} de ${r.n} cópias` : ''}</p>
     <div class="grade">${grupos.slice(0, ui.limite).map(g => `<button class="carta" data-a="carta" data-id="${g.carta}"><div class="rel">${arte(g.c)}
       ${g.q > 1 ? `<span class="selo num">${g.q}×</span>` : ''}${S.estrelas.has(g.carta) ? '<span class="selo estrela" aria-label="destacada">★</span>' : ''}</div>
-      <div class="legenda num"><span>${g.c.s.toUpperCase()} ${esc(g.c.num)}${g.fin === 'nonfoil' ? '' : ' ' + g.fin}</span><span>${dinheiro(precoDe(g.c, g.fin))}</span></div></button>`).join('')}</div>${mais(grupos.length)}`;
+      <div class="legenda num"><span>${g.c.s.toUpperCase()} ${esc(g.c.num)}${g.fin === 'nonfoil' ? '' : ' ' + nomeFin(g.c, g.fin)}</span><span>${dinheiro(precoDe(g.c, g.fin))}</span></div></button>`).join('')}</div>${mais(grupos.length)}`;
 }
 
 function resultadosBusca() {
@@ -742,7 +743,7 @@ function resultadosBusca() {
   }
   const minhas = [...porNome].sort((a, b) => a[0].localeCompare(b[0])).slice(0, 30).map(([nome, lotes]) => `
     <h2>${esc(nome)}</h2><div class="tenho num">✓ Você tem ${copias(lotes.reduce((a, l) => a + l.q, 0))}</div>
-    <ul class="lista">${lotes.map(l => { const c = S.cartas[l.carta]; return `<li><button class="item" data-a="carta" data-id="${c.id}">${arte(c)}<div><div>${esc(c.sn)}</div><div class="fraco num">${c.s.toUpperCase()} ${esc(c.num)}${l.fin === 'nonfoil' ? '' : ' · ' + l.fin} · ${l.q}× em ${esc(S.locais[l.local]?.nome)}</div></div><span class="num">${dinheiro(precoDe(c, l.fin))}</span></button></li>`; }).join('')}</ul>
+    <ul class="lista">${lotes.map(l => { const c = S.cartas[l.carta]; return `<li><button class="item" data-a="carta" data-id="${c.id}">${arte(c)}<div><div>${esc(c.sn)}</div><div class="fraco num">${c.s.toUpperCase()} ${esc(c.num)}${l.fin === 'nonfoil' ? '' : ' · ' + nomeFin(c, l.fin)} · ${l.q}× em ${esc(S.locais[l.local]?.nome)}</div></div><span class="num">${dinheiro(precoDe(c, l.fin))}</span></button></li>`; }).join('')}</ul>
     <p class="linha">${botao('impressoes', 'Outras impressões', `data-nome="${esc(nome)}"`)}${botao('desejar', '♡ Desejar', `data-nome="${esc(nome)}"`)}</p>`).join('');
   let outras;
   if (!cache.nomes) outras = '<p class="fraco">O índice de nomes ainda não foi baixado. Conecte à internet uma vez.</p>';
@@ -798,7 +799,7 @@ function jaTenho(nome) {
   for (const l of S.lotes) {
     const c = S.cartas[l.carta];
     if (c.n !== nome) continue;
-    const onde = `${S.locais[l.local]?.tipo === 'deck' ? 'deck ' : ''}${S.locais[l.local]?.nome} (${c.s.toUpperCase()}${l.fin === 'nonfoil' ? '' : ' ' + l.fin})`;
+    const onde = `${S.locais[l.local]?.tipo === 'deck' ? 'deck ' : ''}${S.locais[l.local]?.nome} (${c.s.toUpperCase()}${l.fin === 'nonfoil' ? '' : ' ' + nomeFin(c, l.fin)})`;
     m.set(onde, (m.get(onde) || 0) + l.q);
   }
   return m.size ? 'Você já tem ' + [...m].map(([onde, q]) => `${q}× em ${onde}`).join(', ') : '';
@@ -819,7 +820,7 @@ function desejoHtml(d) {
       <div class="fraco">${VERSAO[d.versao]}${d.versao === 'arte' && mostrada ? ' · ' + esc(edicaoNum(mostrada)) : ''}</div></div></button>
     <div class="num">${precoHtml(d)}</div>
     <div class="fraco num">${noAlvo(d, agora) ? '<strong class="alvo-ok">★ No alvo</strong> · ' : ''}Alvo: ${d.alvo == null ? 'não definido' : dinheiro(d.alvo)} · desde ${dataBR(d.data)}${d.fotoDe && d.fotoDe !== d.data ? ` (preço inicial de ${dataBR(d.fotoDe)})` : ''}
-      ${barata ? `<br>Mais barata: ${esc(edicaoNum(barata))}${agora.fin === 'nonfoil' ? '' : ' ' + agora.fin}` : ''}${d.motivo ? '<br>Motivo: ' + esc(d.motivo) : ''}${d.deck ? '<br>Deck: ' + esc(d.deck) : ''}</div>
+      ${barata ? `<br>Mais barata: ${esc(edicaoNum(barata))}${agora.fin === 'nonfoil' ? '' : ' ' + nomeFin(barata, agora.fin)}` : ''}${d.motivo ? '<br>Motivo: ' + esc(d.motivo) : ''}${d.deck ? '<br>Deck: ' + esc(d.deck) : ''}</div>
     ${tenho ? `<p class="nota">ⓘ ${esc(tenho)}</p>` : ''}
     ${parado(d) ? `<p class="nota">⏳ Parada há mais de 6 meses. Ainda quer? ${botao('ainda', 'Sim, ainda quero', dados)}</p>` : ''}
     <div class="linha">${botao('comprei', 'Comprei', dados, 'principal')}${botao('detalhes', 'Detalhes', dados)}${botao('desejo-edicoes', 'Trocar edição', dados)}
@@ -899,7 +900,7 @@ function compreiFolha(id) {
   const cartas = impressoesDe(d.nome).filter(c => d.versao !== 'arte' || c.id === d.carta).sort((a, b) => a.sn.localeCompare(b.sn));
   if (!cartas.length) return avisar('Conecte à internet uma vez para carregar as edições desta carta.');
   const op = {};
-  for (const c of cartas) for (const f of c.fin) if (d.versao !== 'foil' || f !== 'nonfoil') op[c.id + '|' + f] = `${rotuloImpressao(c)} · ${FIN[f] || f} · ${dinheiro(precoDe(c, f))}`;
+  for (const c of cartas) for (const f of c.fin) if (d.versao !== 'foil' || f !== 'nonfoil') op[c.id + '|' + f] = `${rotuloImpressao(c)} · ${nomeFin(c, f)} · ${dinheiro(precoDe(c, f))}`;
   const sugerida = precoDesejo(d, cartas);
   const atual = d.carta && S.cartas[d.carta] ? d.carta : sugerida?.carta;
   folha.innerHTML = `${cabecaFolha('Comprei', d)}
@@ -979,14 +980,7 @@ const abrirProdutos = () => tarefa('Baixando a lista de produtos…', async () =
 function abrirEdicao(codigo) {
   ui.tela = 'edicao'; ui.posse = 'todas'; ui.limite = 60;
   return tarefa('Baixando as cartas da edição…', async () => {
-    const salvas = await db.meta('edicao:' + codigo);
-    let cartas = salvas?.map(id => S.cartas[id]).filter(Boolean);
-    if (!cartas?.length || (navigator.onLine && cartas.length === 0)) {
-      cartas = await api.daEdicao(codigo);
-      if (!cartas.length) throw new Error('O Scryfall não tem cartas em papel desta edição.');
-      await salvar({ cartas, meta: { ['edicao:' + codigo]: cartas.map(c => c.id) } });
-    }
-    cache.edicao = { codigo, cartas };
+    cache.edicao = { codigo, cartas: await carregarEdicao(codigo) };
   });
 }
 
@@ -1004,8 +998,8 @@ function precosHtml(c) {
       <thead><tr><th scope="col">Acabamento</th><th scope="col">EUA<span>US$, Scryfall</span></th><th scope="col">Brasil<span>R$</span></th></tr></thead>
       <tbody>${c.fin.map(f => {
         const n = notas[f];
-        return `<tr><th scope="row">${FIN[f] || f}</th><td>${dinheiro(precoDe(c, f))}</td>
-          <td><input class="campo" id="liga-${f}" data-liga="${f}" value="${n ? esc(n.v.toFixed(2).replace('.', ',')) : ''}" inputmode="decimal" placeholder="R$" aria-label="Preço no Brasil, ${FIN[f] || f}">${n ? `<span class="fraco">visto em ${dataBR(n.d)}</span>` : ''}</td></tr>`;
+        return `<tr><th scope="row">${nomeFin(c, f)}</th><td>${dinheiro(precoDe(c, f))}</td>
+          <td><input class="campo" id="liga-${f}" data-liga="${f}" value="${n ? esc(n.v.toFixed(2).replace('.', ',')) : ''}" inputmode="decimal" placeholder="R$" aria-label="Preço no Brasil, ${nomeFin(c, f)}">${n ? `<span class="fraco">visto em ${dataBR(n.d)}</span>` : ''}</td></tr>`;
       }).join('')}</tbody>
     </table>`;
 }
@@ -1021,12 +1015,12 @@ function abrirCarta(id) {
     <h2>Minhas cópias</h2>
     ${Object.keys(FIN).filter(f => f !== 'etched' || c.fin.includes(f)).map(f => {
       const q = lotes.filter(l => l.fin === f).reduce((a, l) => a + l.q, 0), existe = c.fin.includes(f);
-      return `<div class="quant"><div><div>${FIN[f]}</div>${existe ? '' : '<div class="fraco">não existe</div>'}</div>
-        ${botao('menos', '−', `data-id="${id}" data-fin="${f}" aria-label="Tirar ${FIN[f]}" ${q ? '' : 'disabled'}`)}<span class="num">${q}</span>
-        ${botao('um', '+', `data-id="${id}" data-fin="${f}" aria-label="Adicionar ${FIN[f]}" ${existe ? '' : 'disabled'}`)}</div>`;
+      return `<div class="quant"><div><div>${nomeFin(c, f)}</div>${existe ? '' : '<div class="fraco">não existe</div>'}</div>
+        ${botao('menos', '−', `data-id="${id}" data-fin="${f}" aria-label="Tirar ${nomeFin(c, f)}" ${q ? '' : 'disabled'}`)}<span class="num">${q}</span>
+        ${botao('um', '+', `data-id="${id}" data-fin="${f}" aria-label="Adicionar ${nomeFin(c, f)}" ${existe ? '' : 'disabled'}`)}</div>`;
     }).join('')}
     <h2>Onde está</h2>
-    <ul class="lista">${lotes.map(l => `<li class="par"><div class="item num"><div>${l.q}× em ${esc(S.locais[l.local]?.nome)}${l.pagina ? ', pág. ' + esc(l.pagina) : ''}<div class="fraco">${FIN[l.fin]} · ${IDIOMA[l.idioma] || esc(l.idioma)} · ${COND[l.cond]}<br>
+    <ul class="lista">${lotes.map(l => `<li class="par"><div class="item num"><div>${l.q}× em ${esc(S.locais[l.local]?.nome)}${l.pagina ? ', pág. ' + esc(l.pagina) : ''}<div class="fraco">${nomeFin(c, l.fin)} · ${IDIOMA[l.idioma] || esc(l.idioma)} · ${COND[l.cond]}<br>
       ${l.precoInc ? 'Ao adicionar: ' + dinheiro(l.precoInc.v, l.precoInc.moeda) : 'Sem preço ao adicionar'} · ${l.pago ? 'Pago: ' + dinheiro(l.pago.v, l.pago.moeda) : 'valor pago não informado'}</div></div></div><div class="pilha">${botao('editar', 'Editar', `data-id="${l.id}"`)}${botao('lote-edicoes', 'Trocar edição', `data-id="${l.id}"`)}</div></li>`).join('') || '<li class="item">Nenhuma cópia desta impressão</li>'}</ul>
     <div class="linha">${desejoRepetido(S.desejos, c.n, id) ? botao('detalhes', '♥ Nos desejos', `data-id="${desejoRepetido(S.desejos, c.n, id).id}"`, 'principal') : botao('desejar', '♡ Desejar', `data-nome="${esc(c.n)}" data-id="${id}"`, 'principal')}${botao('estrela', S.estrelas.has(id) ? '★ Destacada' : '☆ Destacar', `data-id="${id}" aria-pressed="${S.estrelas.has(id)}"`)}${botao('por-deck', 'Pôr num deck', `data-id="${id}"`)}${botao('por-lista', 'Pôr numa lista', `data-id="${id}"`)}${botao('impressoes', 'Todas as impressões', `data-nome="${esc(c.n)}"`)}</div>`;
   abrirFolha();
@@ -1056,7 +1050,7 @@ async function abrirImpressoes(nome) {
 
 function editarFolha(loteId) {
   const l = S.lotes.find(x => x.id === loteId), c = S.cartas[l.carta];
-  const fin = Object.fromEntries(c.fin.map(f => [f, FIN[f] || f]));
+  const fin = Object.fromEntries(c.fin.map(f => [f, nomeFin(c, f)]));
   folha.innerHTML = `<div class="fechar">${botao('carta', 'Cancelar', `data-id="${l.carta}"`)}</div>
     <h2 id="folha-titulo">Editar ${esc(c.n)}</h2>
     ${l.q > 1 ? entrada('e-n', `Quantas das ${l.q} cópias mudar`, l.q, `type="number" min="1" max="${l.q}" inputmode="numeric"`) : ''}
@@ -1094,10 +1088,10 @@ async function salvarLote(id) {
     const p = l.data === hoje() ? precoDe(c, mudancas.fin) : null;
     mudancas.precoInc = p == null ? null : { v: p, moeda: 'USD' };
     if (p == null || p !== antes.v || antes.moeda !== 'USD') {
-      const nomeFin = f => FIN[f] || f;
+      const rotulo = f => nomeFin(c, f);
       return avisoPreco({
-        nome: c.n, de: nomeFin(l.fin), para: nomeFin(mudancas.fin), antes, depois: mudancas.precoInc,
-        motivo: p != null ? `Passa a valer o preço de hoje do acabamento ${esc(nomeFin(mudancas.fin))}, porque ${n > 1 ? 'essas cópias entraram' : 'essa cópia entrou'} hoje.`
+        nome: c.n, de: rotulo(l.fin), para: rotulo(mudancas.fin), antes, depois: mudancas.precoInc,
+        motivo: p != null ? `Passa a valer o preço de hoje do acabamento ${esc(rotulo(mudancas.fin))}, porque ${n > 1 ? 'essas cópias entraram' : 'essa cópia entrou'} hoje.`
           : `Esse preço é do acabamento ${esc(nomeFin(l.fin))} e ficaria errado em ${esc(nomeFin(mudancas.fin))}. O app não sabe quanto o novo acabamento valia quando a carta entrou.`,
         extras: [n > 1 ? `Vale para ${copias(n)}.` : '', mudancas.pago ? `O valor pago (${dinheiro(mudancas.pago.v, mudancas.pago.moeda)}) fica como você preencheu.` : ''].filter(Boolean),
         cancelar: botao('editar', 'Voltar', `data-id="${id}"`), confirmar: gravar,
@@ -1632,15 +1626,20 @@ const ACOES = {
 async function carregarEdicao(codigo) {
   const salvas = await db.meta('edicao:' + codigo);
   let cartas = salvas?.map(id => S.cartas[id]).filter(Boolean);
-  if (!cartas?.length) {
-    cartas = await api.daEdicao(codigo);
-    if (!cartas.length) throw new Error('O Scryfall não tem cartas em papel desta edição.');
-    await salvar({ cartas, meta: { ['edicao:' + codigo]: cartas.map(c => c.id) } });
+  const antigas = cartas?.some(c => c.surge === undefined);
+  if (cartas?.length && !(antigas && navigator.onLine)) return cartas;
+  try {
+    const novas = await api.daEdicao(codigo);
+    if (!novas.length) throw new Error('O Scryfall não tem cartas em papel desta edição.');
+    await salvar({ cartas: novas, meta: { ['edicao:' + codigo]: novas.map(c => c.id) } });
+    return novas;
+  } catch (e) {
+    if (cartas?.length) return cartas;
+    throw e;
   }
-  return cartas;
 }
 Object.assign(ACOES, criarScanner({
-  S, db, salvar, salvarMeta, botao, chip, seletor, entrada, esc, dinheiro, arte, avisar, redesenhar: () => desenhar(), edicaoNum, FIN, COND, IDIOMA, locaisDo, localPadrao, mov,
+  S, db, salvar, salvarMeta, botao, chip, seletor, entrada, esc, dinheiro, arte, avisar, redesenhar: () => desenhar(), edicaoNum, FIN, nomeFin, COND, IDIOMA, locaisDo, localPadrao, mov,
   carregarEdicao, listaDeEdicoes: () => guardado('edicoes', api.edicoes),
 }).acoes);
 
@@ -1691,7 +1690,7 @@ document.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.targ
 
 async function verificarPrecos() {
   if (!navigator.onLine) return redesenhar();
-  try { if (S.lotes.length && S.precosDe !== hoje()) await atualizarPrecos(); }
+  try { if (S.lotes.length && (S.precosDe !== hoje() || S.lotes.some(l => S.cartas[l.carta]?.surge === undefined))) await atualizarPrecos(); }
   catch (e) { console.error(e); }
   await registrarPrecos().catch(console.error);
   await atualizarDesejos();

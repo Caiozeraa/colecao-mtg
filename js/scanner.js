@@ -9,7 +9,7 @@ const RODAPE = { x: 0.03, y: 0.895, l: 0.52, a: 0.095 };
 const TITULO = { x: 0.06, y: 0.04, l: 0.74, a: 0.07 };
 
 export function criarScanner(app) {
-  const { S, db, salvar, salvarMeta, botao, chip, seletor, entrada, esc, dinheiro, arte, avisar, redesenhar, edicaoNum, FIN, COND, IDIOMA, locaisDo, localPadrao, mov, carregarEdicao, listaDeEdicoes } = app;
+  const { S, db, salvar, salvarMeta, botao, chip, seletor, entrada, esc, dinheiro, arte, avisar, redesenhar, edicaoNum, FIN, nomeFin, COND, IDIOMA, locaisDo, localPadrao, mov, carregarEdicao, listaDeEdicoes } = app;
   const tela = document.querySelector('#scanner');
   const $ = s => tela.querySelector(s);
   let sessao = { itens: [] }, etapa = 'inicio', cartas = [], edicoes = [], stream = null, rodada = 0;
@@ -83,8 +83,8 @@ export function criarScanner(app) {
     $('#sc-conta').textContent = `${total()} ${total() === 1 ? 'carta' : 'cartas'} · ${dinheiro(valor())}`;
     $('#sc-status').textContent = status;
     const i = sessao.itens.find(x => x.chave === sessao.ultima), c = i && S.cartas[i.carta];
-    $('#sc-ultima').innerHTML = c ? `<div class="sc-lida">${arte(c)}<div><div>${esc(c.n)}</div><div class="fraco num">${esc(edicaoNum(c))} · ${FIN[i.fin] || i.fin} · ${i.q}× · ${dinheiro(precoDe(c, i.fin))}</div></div>
-      </div><div class="sc-acoes">${botao('sc-foil', 'Foil', `data-id="${esc(i.chave)}" aria-pressed="${i.fin === 'foil'}" ${c.fin.includes('foil') && c.fin.length > 1 ? '' : 'disabled'}`)}${botao('sc-mais', '+1', `data-id="${esc(i.chave)}" aria-label="Mais uma cópia"`)}${botao('sc-menos', LIXEIRA, `data-id="${esc(i.chave)}" aria-label="Desfazer a leitura"`, 'sc-lixo')}</div>` : '';
+    $('#sc-ultima').innerHTML = c ? `<div class="sc-lida">${arte(c)}<div><div>${esc(c.n)}</div><div class="fraco num">${esc(edicaoNum(c))} · ${nomeFin(c, i.fin)} · ${i.q}× · ${dinheiro(precoDe(c, i.fin))}</div></div>
+      </div><div class="sc-acoes">${botao('sc-foil', nomeFin(c, 'foil'), `data-id="${esc(i.chave)}" aria-pressed="${i.fin === 'foil'}" ${c.fin.includes('foil') && c.fin.length > 1 ? '' : 'disabled'}`)}${botao('sc-mais', '+1', `data-id="${esc(i.chave)}" aria-label="Mais uma cópia"`)}${botao('sc-menos', LIXEIRA, `data-id="${esc(i.chave)}" aria-label="Desfazer a leitura"`, 'sc-lixo')}</div>` : '';
   }
 
   function revisao() {
@@ -93,7 +93,7 @@ export function criarScanner(app) {
       <p class="fraco num">${total()} ${total() === 1 ? 'carta' : 'cartas'} · ${dinheiro(valor())}</p>
       ${Object.keys(locais).length ? seletor('sc-local', 'Guardar em', locais, sessao.local) : ''}
       <ul class="lista">${sessao.itens.map(i => { const c = S.cartas[i.carta], k = `data-id="${esc(i.chave)}"`; return `<li class="sc-item">${arte(c)}<div><div>${esc(c.n)}</div><div class="fraco num">${esc(edicaoNum(c))} · ${dinheiro(precoDe(c, i.fin))}</div>
-        <div class="sc-campos">${seletor('sc-f:' + i.chave, 'Acabamento', Object.fromEntries(c.fin.map(f => [f, FIN[f] || f])), i.fin)}${seletor('sc-c:' + i.chave, 'Condição', COND, i.cond)}${seletor('sc-i:' + i.chave, 'Idioma', IDIOMA, i.idioma)}</div>
+        <div class="sc-campos">${seletor('sc-f:' + i.chave, 'Acabamento', Object.fromEntries(c.fin.map(f => [f, nomeFin(c, f)])), i.fin)}${seletor('sc-c:' + i.chave, 'Condição', COND, i.cond)}${seletor('sc-i:' + i.chave, 'Idioma', IDIOMA, i.idioma)}</div>
         <div class="linha">${botao('sc-menos', '−', k + ' aria-label="Menos uma"')}<span class="num">${i.q}×</span>${botao('sc-mais', '+', k + ' aria-label="Mais uma"')}</div></div></li>`; }).join('')}</ul>
       ${total() ? `<p>${botao('sc-salvar', `Adicionar ${total()} à coleção`, '', 'principal')} ${botao('sc-descartar', 'Descartar tudo')}</p>` : '<p>Nada lido ainda.</p>'}`;
   }

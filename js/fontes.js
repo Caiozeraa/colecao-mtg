@@ -28,6 +28,8 @@ export function compactar(c) {
     img: img.normal || '', sm: img.small || '',
     usd: n(c.prices?.usd), usdf: n(c.prices?.usd_foil), usde: n(c.prices?.usd_etched),
     fin: c.finishes || ['nonfoil'],
+    // O foil desta impressão é surge foil
+    surge: !!c.promo_types?.includes('surgefoil'),
     // Fora da conta de menor preço: arte, tamanho grande, borda dourada
     extra: c.layout === 'art_series' || !!c.oversized || c.set_type === 'memorabilia' || c.border_color === 'gold',
   };
