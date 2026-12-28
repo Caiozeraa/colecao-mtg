@@ -1347,10 +1347,12 @@ const ACOES = {
   },
   async 'apagar-local'(d) {
     const local = S.locais[d.id];
-    const n = resumo(S.lotes.filter(l => l.local === d.id), S.cartas).n;
-    if (n) return alert(`O fichário tem ${copias(n)}. Mova ou remova as cartas antes de apagar.`);
-    if (!confirm(`Apagar “${local.nome}”?`)) return;
-    delete S.locais[d.id]; await salvarMeta('locais'); ir('colecao');
+    const dentro = S.lotes.filter(l => l.local === d.id);
+    const n = resumo(dentro, S.cartas).n;
+    if (!confirm(n ? `Apagar “${local.nome}” e ${copias(n)} dentro dele? As cartas saem da sua coleção. Não dá para desfazer.` : `Apagar “${local.nome}”?`)) return;
+    delete S.locais[d.id];
+    await salvar({ apagar: dentro.map(l => l.id), movimentos: dentro.map(l => mov('saida', l, l.q)), meta: { locais: S.locais } });
+    ir('colecao');
   },
   filtro: d => { ui.f[d.k] = !ui.f[d.k]; ui.limite = 60; desenhar(); },
   cor: d => { ui.f.cor = ui.f.cor === d.k ? '' : d.k; ui.limite = 60; desenhar(); },
