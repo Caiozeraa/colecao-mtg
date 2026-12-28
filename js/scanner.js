@@ -2,6 +2,8 @@
 import * as leitor from './leitor.js';
 import { lerRodape, decidir, precoDe, resumo, semAcento, juntar, hoje } from './modelo.js';
 
+const LIXEIRA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+
 // Onde ficam o número e o nome dentro da carta (fração da largura e da altura)
 const RODAPE = { x: 0.03, y: 0.895, l: 0.52, a: 0.095 };
 const TITULO = { x: 0.06, y: 0.04, l: 0.74, a: 0.07 };
@@ -18,6 +20,8 @@ export function criarScanner(app) {
   const valor = () => resumo(sessao.itens.map(i => ({ ...i, id: i.carta })), S.cartas).usd;
   const guardar = () => db.gravar({ meta: { sessao } });
   const finDe = c => (c.fin.includes(sessao.fin) ? sessao.fin : c.fin[0]);
+
+  const rotuloFin = () => `Próximas: ${FIN[sessao.fin] || sessao.fin}`;
 
   async function abrir() {
     sessao = { itens: [], fin: S.ajustes.fin, cond: S.ajustes.cond, idioma: S.ajustes.idioma, local: S.ajustes.local, ...await db.meta('sessao') };
@@ -67,7 +71,7 @@ export function criarScanner(app) {
       <div class="sc-baixo">
         <p id="sc-status" role="status" aria-live="polite"></p>
         <div id="sc-ultima"></div>
-        <div class="fila">${chip('sc-fin', FIN[sessao.fin] || sessao.fin, false)}${chip('sc-nome', 'Escolher pelo nome', false)}</div>
+        <div class="fila">${chip('sc-fin', rotuloFin(), false)}${chip('sc-nome', 'Escolher pelo nome', false)}</div>
         <p>${botao('sc-revisar', 'Revisar e salvar', '', 'principal')}</p>
       </div>
       <div id="sc-escolha" hidden></div></div>`;
@@ -80,7 +84,7 @@ export function criarScanner(app) {
     $('#sc-status').textContent = status;
     const i = sessao.itens.find(x => x.chave === sessao.ultima), c = i && S.cartas[i.carta];
     $('#sc-ultima').innerHTML = c ? `<div class="sc-lida">${arte(c)}<div><div>${esc(c.n)}</div><div class="fraco num">${esc(edicaoNum(c))} · ${FIN[i.fin] || i.fin} · ${i.q}× · ${dinheiro(precoDe(c, i.fin))}</div></div>
-      <div class="linha">${botao('sc-mais', '+1', `data-id="${esc(i.chave)}" aria-label="Mais uma cópia"`)}${botao('sc-menos', 'Desfazer', `data-id="${esc(i.chave)}"`)}</div></div>` : '';
+      </div><div class="sc-acoes">${botao('sc-foil', 'Foil', `data-id="${esc(i.chave)}" aria-pressed="${i.fin === 'foil'}" ${c.fin.includes('foil') && c.fin.length > 1 ? '' : 'disabled'}`)}${botao('sc-mais', '+1', `data-id="${esc(i.chave)}" aria-label="Mais uma cópia"`)}${botao('sc-menos', LIXEIRA, `data-id="${esc(i.chave)}" aria-label="Desfazer a leitura"`, 'sc-lixo')}</div>` : '';
   }
 
   function revisao() {
@@ -237,7 +241,7 @@ export function criarScanner(app) {
     async 'sc-fin'() {
       const ordem = Object.keys(FIN);
       sessao.fin = ordem[(ordem.indexOf(sessao.fin) + 1) % ordem.length];
-      $('[data-a="sc-fin"]').textContent = FIN[sessao.fin];
+      $('[data-a="sc-fin"]').textContent = rotuloFin();
       await guardar();
     },
     async 'sc-luz'(d) {
@@ -250,6 +254,16 @@ export function criarScanner(app) {
     'sc-nenhuma': fecharEscolha,
     async 'sc-escolher'(d) { const c = cartas.find(x => x.id === d.id); fecharEscolha(); if (c) await somar(c); },
     async 'sc-mais'(d) { const i = item(d); if (i) { i.q++; await mudou(); } },
+    // Passa só a última cópia lida para foil (ou de volta)
+    async 'sc-foil'(d) {
+      const i = item(d);
+      if (!i) return;
+      const fins = S.cartas[i.carta].fin, para = i.fin === 'foil' ? fins.find(f => f !== 'foil') : 'foil';
+      if (!fins.includes(para)) return;
+      if (i.q > 1) i.q--; else sessao.itens = sessao.itens.filter(x => x !== i);
+      juntarNaSessao({ carta: i.carta, fin: para, cond: i.cond, idioma: i.idioma, q: 1 });
+      await mudou();
+    },
     async 'sc-menos'(d) {
       const i = item(d);
       if (!i) return;
