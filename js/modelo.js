@@ -141,6 +141,13 @@ export const diasDesde = (iso, agora = Date.now()) => (agora - Date.parse(iso)) 
 export const lembrarBackup = (temCartas, ultimo, agora) => temCartas && (!ultimo || diasDesde(ultimo, agora) > 30);
 
 /* ---------- lista de desejos ---------- */
+// Produto selado: guarda o primeiro e o último preço visto, sempre na moeda do item.
+export function anotarPreco(s, v, data) {
+  s.inicial ||= { v, data };
+  s.ultimo = { v, data };
+}
+export const precoSelado = s => s.ultimo || null;
+export const seladoNoAlvo = s => s.alvo != null && s.ultimo != null && s.ultimo.v <= s.alvo;
 export const MAX_PRIORIDADE = 50;
 
 // Menor preço entre as impressões que o desejo aceita.
@@ -370,8 +377,8 @@ export function mudancas(lotes, cartas, base) {
 
 // Um backup é um arquivo de fora: antes de gravar, confere o formato e recusa código escondido nele.
 // Só os campos de texto livre abaixo aceitam qualquer caractere (a tela sempre os escapa).
-const TEXTO_LIVRE = new Set(['nome', 'n', 'sn', 't', 'x', 'mc', 'num', 'motivo', 'deck', 'pagina', 'idioma']);
-const METAS = /^(locais|ajustes|adicoes|liga|desejos|ultimoBackup|precosDe|comecou|estrelas|precos:\d{4}-\d{2}-\d{2})$/;
+const TEXTO_LIVRE = new Set(['nome', 'n', 'sn', 't', 'x', 'mc', 'num', 'motivo', 'link', 'deck', 'pagina', 'idioma']);
+const METAS = /^(locais|ajustes|adicoes|liga|desejos|selados|ultimoBackup|precosDe|comecou|estrelas|precos:\d{4}-\d{2}-\d{2})$/;
 const PROIBIDO = /[<>"'&`]/;
 const objeto = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -398,6 +405,6 @@ export function validarBackup(d) {
   if (!d.lotes.every(l => objeto(l) && l.id && ids.has(l.carta) && Number.isInteger(l.q) && l.q > 0)) recusar();
   if (!movimentos.every(objeto)) recusar();
   if (!Object.values(meta.locais || {}).every(l => objeto(l) && (l.tipo !== 'deck' || Array.isArray(l.itens)) && (l.tipo !== 'lista' || objeto(l.itens)))) recusar();
-  if (['desejos', 'adicoes', 'estrelas'].some(k => k in meta && !Array.isArray(meta[k]))) recusar();
+  if (['desejos', 'selados', 'adicoes', 'estrelas'].some(k => k in meta && !Array.isArray(meta[k]))) recusar();
   return { lotes: d.lotes, cartas: d.cartas, meta, movimentos };
 }

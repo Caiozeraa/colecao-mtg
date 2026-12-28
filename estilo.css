@@ -267,3 +267,5 @@ dialog#grafico { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dv
 .sc-acoes .botao[aria-pressed="true"]::before { content: "✓ "; }
 .sc-acoes .sc-lixo { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; }
 #sc-conta { text-align: center; font-size: .875rem; }
+
+.desejo a { color: var(--texto); text-underline-offset: .2em; }

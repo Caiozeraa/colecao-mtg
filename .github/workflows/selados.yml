@@ -1,0 +1,31 @@
+name: Preços de selados
+on:
+  schedule:
+    - cron: '30 20 * * *' # o tcgcsv atualiza por volta das 20h UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['rotina/selados.mjs', '.github/workflows/selados.yml']
+permissions:
+  contents: write
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node rotina/selados.mjs saida/selados.json
+      # O ramo "dados" tem um commit só, reescrito a cada dia, para o histórico não crescer
+      - name: Publicar no ramo dados
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd saida
+          git init -q -b dados
+          git config user.name "rotina"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add selados.json
+          git commit -qm "Precos de selados"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}" dados

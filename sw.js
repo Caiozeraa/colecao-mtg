@@ -1,8 +1,8 @@
 // Guarda o aplicativo para abrir sem internet. Só funciona em https ou localhost.
-const APP = 'app-v23', IMAGENS = 'imagens-v2', OCR = 'ocr-7.0.0';
+const APP = 'app-v25', IMAGENS = 'imagens-v2', OCR = 'ocr-7.0.0';
 // O leitor de texto é grande e quase não muda: fica num depósito próprio, baixado uma vez só
 const LEITOR = ['ocr/tesseract.min.js', 'ocr/worker.min.js', 'ocr/tesseract-core-simd-lstm.wasm.js', 'ocr/eng.traineddata.gz'];
-const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'manifest.webmanifest', 'js/app.js', 'js/banco.js', 'js/csv.js', 'js/fontes.js', 'js/modelo.js', 'js/scanner.js', 'js/leitor.js', 'tipos/Marcellus-Regular.ttf', 'tipos/InterVariable.woff2', 'tipos/OFL-Marcellus.txt', 'tipos/OFL-Inter.txt'];
+const ARQUIVOS = ['./', 'index.html', 'estilo.css', 'manifest.webmanifest', 'js/app.js', 'js/banco.js', 'js/csv.js', 'js/fontes.js', 'js/modelo.js', 'js/scanner.js', 'js/selados.js', 'js/leitor.js', 'tipos/Marcellus-Regular.ttf', 'tipos/InterVariable.woff2', 'tipos/OFL-Marcellus.txt', 'tipos/OFL-Inter.txt'];
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(ARQUIVOS)).then(() => caches.open(OCR))
   .then(async c => Promise.all(LEITOR.map(async f => (await c.match(f)) || c.add(f)))).then(() => self.skipWaiting())));
 // Apaga as versões antigas, para nunca abrir sem internet com código velho

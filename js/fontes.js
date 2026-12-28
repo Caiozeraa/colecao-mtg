@@ -72,6 +72,13 @@ async function mtgjson(caminho) {
 }
 export const produtos = async () => (await mtgjson('/DeckList.json')).map(d => ({ arquivo: d.fileName, n: d.name, s: d.code.toLowerCase(), data: d.releaseDate || '', tipo: d.type }));
 
+// Gerado uma vez por dia pela rotina do repositório (rotina/selados.mjs).
+export async function selados() {
+  const r = await fetch('https://raw.githubusercontent.com/Caiozeraa/colecao-mtg/dados/selados.json', { cache: 'no-store' });
+  if (!r.ok) throw new Error('O arquivo de selados respondeu ' + r.status + '.');
+  return r.json();
+}
+
 // Junta as partes do produto (sem tokens). A carta de comandante de vitrine vem desmarcada.
 export async function produto(arquivo) {
   const d = await mtgjson('/decks/' + encodeURIComponent(arquivo) + '.json');

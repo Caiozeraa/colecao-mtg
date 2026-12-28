@@ -1,6 +1,7 @@
 import * as db from './banco.js';
 import * as api from './fontes.js';
 import { criarScanner } from './scanner.js';
+import { criarSelados } from './selados.js';
 import { lerCsv, mapear, formato, interpretar, numeroDecimal, exportarManaBox, exportarMoxfield, CAMPOS } from './csv.js';
 import { novoId, hoje, juntar, editarLote, precoDe, resumo, filtrar, agrupar, ordenar, progresso, semAcento, lembrarBackup, TIPOS, precoDesejo, fotografar, precoNaInclusao, noAlvo, parado, cabeNaPrioridade, desejoRepetido, variacao, MAX_PRIORIDADE, nomesNaPrioridade, FORMATOS, SECOES, grupoTipo, lerListaDeck, curva, conferirDeck, separarParaDeck, avisosDeck, terreno, faixaDeCusto, custoMana, agruparDeck, GRUPOS_DECK, ORDENS_DECK, semDestaque, temDestaque, destaca, validarBackup, PERIODOS, diasAntes, referencia, mudancas } from './modelo.js';
 
@@ -20,7 +21,7 @@ const CORES = [['W', 'Branco', '#EFE9CF'], ['U', 'Azul', '#5C9BD1'], ['B', 'Pret
 const ORDENS = { valor: 'Maior valor', nome: 'Nome', numero: 'Edição e número' };
 
 /* ---------- estado ---------- */
-const S = { lotes: [], cartas: {}, locais: {}, estrelas: new Set(), ajustes: { fin: 'nonfoil', cond: 'near_mint', idioma: 'en', local: '', moeda: 'BRL', vista: { estilo: 'lista', grupo: 'tipo', ordem: 'custo' } }, adicoes: [], liga: {}, desejos: [], ultimoBackup: null, precosDe: null, comecou: false, historico: [] };
+const S = { lotes: [], cartas: {}, locais: {}, estrelas: new Set(), ajustes: { fin: 'nonfoil', cond: 'near_mint', idioma: 'en', local: '', moeda: 'BRL', vista: { estilo: 'lista', grupo: 'tipo', ordem: 'custo' } }, adicoes: [], liga: {}, desejos: [], selados: [], ultimoBackup: null, precosDe: null, comecou: false, historico: [] };
 const semFiltro = () => ({ texto: '', foil: false, estrela: false, cor: '', raridade: '', tipo: '', edicao: '' });
 const ui = { periodo: 'ultima', abertas: new Set(), grafico: 'tudo', tela: 'inicio', arg: null, vista: 'fichario', f: semFiltro(), ordem: 'valor', limite: 60, texto: '', posse: 'todas', tipoProduto: 'Commander Deck', carregando: null, erro: null, curva: null, destaque: semDestaque() };
 let importacao = null, revisao = null;
@@ -30,7 +31,7 @@ async function carregar() {
   await db.abrir();
   S.lotes = await db.tudo('lotes');
   S.cartas = Object.fromEntries((await db.tudo('cartas')).map(c => [c.id, c]));
-  for (const k of ['locais', 'ajustes', 'adicoes', 'liga', 'desejos', 'ultimoBackup', 'precosDe', 'comecou']) {
+  for (const k of ['locais', 'ajustes', 'adicoes', 'liga', 'desejos', 'selados', 'ultimoBackup', 'precosDe', 'comecou']) {
     const v = await db.meta(k);
     if (v !== undefined) S[k] = k === 'ajustes' ? { ...S.ajustes, ...v } : v;
   }
@@ -92,7 +93,7 @@ const mapaEdicoes = () => Object.fromEntries(S.lotes.map(l => [S.cartas[l.carta]
 
 /* ---------- telas ---------- */
 function aviso_backup() {
-  return lembrarBackup(S.lotes.length + S.desejos.length + locaisDo('deck').length > 0, S.ultimoBackup) ? `<div class="alerta">${S.ultimoBackup ? 'Seu último backup tem mais de 30 dias.' : 'Você ainda não fez backup.'} ${botao('backup', 'Fazer backup')}</div>` : '';
+  return lembrarBackup(S.lotes.length + S.desejos.length + S.selados.length + locaisDo('deck').length > 0, S.ultimoBackup) ? `<div class="alerta">${S.ultimoBackup ? 'Seu último backup tem mais de 30 dias.' : 'Você ainda não fez backup.'} ${botao('backup', 'Fazer backup')}</div>` : '';
 }
 
 // Ganho e perda sempre com seta, palavra e sinal, nunca só cor
@@ -222,8 +223,8 @@ const TELAS = {
     return `${cabecalho('Coleção', '', botao('ir', 'Importar', 'data-tela="dados"') + botao('ir', 'Ajustes', 'data-tela="ajustes"'))}
       <div class="total num">${dinheiro(r.usd)}</div>
       <p class="fraco">${copias(r.n)}${S.precosDe ? ' · preços de ' + dataBR(S.precosDe) : ''}${r.semPreco ? ` · ${r.semPreco} sem preço` : ''}</p>
-      <div class="fila">${chip('vista', 'Fichários', ui.vista === 'fichario', 'data-v="fichario"')}${chip('vista', 'Listas', ui.vista === 'lista', 'data-v="lista"')}</div>
-      ${ui.vista === 'fichario' ? `<div class="pilha">
+      <div class="fila">${chip('vista', 'Fichários', ui.vista === 'fichario', 'data-v="fichario"')}${chip('vista', 'Listas', ui.vista === 'lista', 'data-v="lista"')}${chip('vista', 'Precons', ui.vista === 'precon', 'data-v="precon"')}</div>
+      ${ui.vista === 'precon' ? meusPrecons() : ui.vista === 'fichario' ? `<div class="pilha">
           ${S.lotes.length ? bloco('*', 'Toda a coleção', S.lotes) : ''}
           ${locaisDo('fichario').map(l => bloco(l.id, l.nome, S.lotes.filter(x => x.local === l.id))).join('')}
           ${!S.lotes.length ? vazio('Nenhuma carta ainda', 'Importe um CSV, procure pela busca ou adicione um produto pronto.', botao('ir', 'Importar', 'data-tela="dados"', 'principal') + botao('ir', 'Produtos prontos', 'data-tela="produtos"')) : ''}
@@ -292,7 +293,7 @@ const TELAS = {
   },
 
   precons() {
-    return `${cabecalho('Precons de Commander', 'decks')}
+    return `${cabecalho('Precons de Commander', ui.daColecao ? 'colecao' : 'decks')}
       <p class="fraco">Toque num precon para conferir as cartas e criar o deck. Dados do MTGJSON.</p>
       <input class="campo" type="search" id="q-precon" placeholder="Nome ou código da edição" aria-label="Procurar precon" value="${esc(ui.textoPrecon || '')}"><div id="res">${listaPrecons()}</div>`;
   },
@@ -349,15 +350,17 @@ const TELAS = {
 
   desejos() {
     const botaoBuscar = botao('ir', 'Buscar carta', 'data-tela="busca"', 'principal');
-    if (!S.desejos.length) return `<h1>Desejos</h1>${vazio('Nenhum desejo ainda', 'Toque em “Desejar” numa carta ou num nome da busca. Os detalhes podem ficar para depois.', botaoBuscar)}`;
+    const botaoSelado = botao('selado', '+ Produto selado');
+    if (!S.desejos.length && !S.selados.length) return `<h1>Desejos</h1>${vazio('Nenhum desejo ainda', 'Toque em “Desejar” numa carta ou num nome da busca. Os detalhes podem ficar para depois.', botaoBuscar + botaoSelado)}`;
     const grupo = nivel => {
       const itens = S.desejos.filter(d => d.nivel === nivel).sort((a, b) => noAlvo(b, atualDe(b)) - noAlvo(a, atualDe(a)) || b.data.localeCompare(a.data));
-      return itens.map(desejoHtml).join('') || '<p class="fraco">Nada aqui.</p>';
+      return itens.map(desejoHtml).join('') + selados.grupo(nivel) || '<p class="fraco">Nada aqui.</p>';
     };
-    return `<div class="topo"><span></span><div class="linha">${botao('ir', '+ Carta', 'data-tela="busca"')}</div></div><h1>Desejos</h1>
+    return `<div class="topo"><span></span><div class="linha">${botao('ir', '+ Carta', 'data-tela="busca"')}${botaoSelado}</div></div><h1>Desejos</h1>
       ${avisoAlvo(false)}
-      <h2>Prioridade <span class="fraco num">${nomesNaPrioridade(S.desejos).size} de ${MAX_PRIORIDADE}</span></h2>${grupo('prioridade')}
-      <h2>Um dia</h2>${grupo('dia')}`;
+      <h2>Prioridade <span class="fraco num">${nomesNaPrioridade([...S.desejos, ...selados.desejados()]).size} de ${MAX_PRIORIDADE}</span></h2>${grupo('prioridade')}
+      <h2>Um dia</h2>${grupo('dia')}
+      ${selados.comprados()}`;
   },
 };
 
@@ -414,7 +417,7 @@ TELAS.deck = () => {
     ...(da('reserva').length ? ['<h2>Reserva</h2>', ...grupos(da('reserva')).map(([g, itens]) => bloco(esc(g), itens))] : []),
   ].join('');
 
-  return `${cabecalho(d.nome, 'decks', botao('renomear', 'Renomear', `data-id="${d.id}"`) + botao('apagar-deck', 'Apagar', `data-id="${d.id}"`))}
+  return `${cabecalho(d.nome, ui.daColecao ? 'colecao' : 'decks', botao('renomear', 'Renomear', `data-id="${d.id}"`) + botao('apagar-deck', 'Apagar', `data-id="${d.id}"`))}
     ${seletor('k-formato', 'Formato', FORMATOS, d.formato)}
     <p class="fraco num">${total} ${total === 1 ? 'carta' : 'cartas'} · ${dinheiro(valor)}</p>
     <div class="linha">${botao('deck-buscar', '+ Carta', '', 'principal')}${botao('deck-colar', 'Colar lista')}</div>
@@ -769,6 +772,17 @@ function listaProdutos() {
   return `<ul class="lista">${achados.slice(0, ui.limite).map(p => `<li><button class="item" data-a="produto" data-id="${esc(p.arquivo)}"><div><div>${esc(p.n)}</div><div class="fraco num">${p.s.toUpperCase()} · ${esc(p.tipo)} · ${dataBR(p.data)}</div></div></button></li>`).join('')}</ul>${mais(achados.length) || (achados.length ? '' : vazio('Nenhum produto', 'Tente outro tipo ou nome.'))}`;
 }
 
+// Precons que a pessoa tem. Os criados antes desta aba não têm a marca: valem os de Commander que entraram na coleção.
+function meusPrecons() {
+  const antigos = new Set(S.adicoes.map(a => a.deck));
+  const meus = locaisDo('deck').filter(d => d.precon || (antigos.has(d.id) && d.formato === 'commander'));
+  const blocos = meus.map(d => {
+    const x = resumo(S.lotes.filter(l => l.local === d.id), S.cartas), total = d.itens.reduce((a, i) => a + i.q, 0);
+    return `<button class="bloco" data-a="ir" data-tela="deck" data-arg="${d.id}"><span><strong>${esc(d.nome)}</strong><span class="fraco num">${x.n} de ${total} cartas no deck · ${dinheiro(x.usd)}</span></span></button>`;
+  }).join('');
+  return `<div class="pilha">${blocos || vazio('Nenhum precon ainda', 'Os precons que você marcar como “Tenho o precon” aparecem aqui.')}
+    <div>${botao('ir', '+ Adicionar precon', 'data-tela="precons"', 'principal')}</div></div>`;
+}
 function listaPrecons() {
   const q = semAcento(ui.textoPrecon || '');
   const achados = cache.produtos.filter(p => p.tipo === 'Commander Deck' && (!q || semAcento(p.n + ' ' + p.s).includes(q)))
@@ -788,7 +802,7 @@ const edicaoNum = c => `${c.s.toUpperCase()} ${c.num}`;
 // Sem consulta completa das impressões, só a "arte" (uma impressão) pode ser precificada.
 const atualDe = d => (d.consultado || d.versao === 'arte' ? precoDesejo(d, impressoesDe(d.nome)) : null);
 const salvarDesejos = () => salvarMeta('desejos');
-const chegaram = () => S.desejos.filter(d => noAlvo(d, atualDe(d)));
+const chegaram = () => [...S.desejos.filter(d => noAlvo(d, atualDe(d))), ...selados.chegaram()];
 
 function avisoAlvo(comBotao) {
   const lista = chegaram();
@@ -933,7 +947,7 @@ async function confirmarCompra(id) {
 
 /* ---------- desenho e navegação ---------- */
 function desenhar() {
-  const secao = ui.tela === 'precons' || (ui.tela === 'revisao' && revisao?.deDeck) ? 'decks' : ['busca', 'edicoes', 'edicao', 'produtos', 'revisao'].includes(ui.tela) ? 'busca' : ui.tela === 'desejos' ? 'desejos' : ['decks', 'deck'].includes(ui.tela) ? 'decks' : ui.tela === 'inicio' ? 'inicio' : 'colecao';
+  const secao = ui.daColecao && ['precons', 'deck', 'revisao'].includes(ui.tela) ? 'colecao' : ui.tela === 'selados' ? 'desejos' : ui.tela === 'precons' || (ui.tela === 'revisao' && revisao?.deDeck) ? 'decks' : ['busca', 'edicoes', 'edicao', 'produtos', 'revisao'].includes(ui.tela) ? 'busca' : ui.tela === 'desejos' ? 'desejos' : ['decks', 'deck'].includes(ui.tela) ? 'decks' : ui.tela === 'inicio' ? 'inicio' : 'colecao';
   for (const b of document.querySelectorAll('.abas button')) b.dataset.tela === secao ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   if (ui.carregando) tela.innerHTML = `<div aria-busy="true"><p class="centro" id="andamento">${esc(ui.carregando)}</p><div class="grade">${'<div class="osso arte"></div>'.repeat(9)}</div></div>`;
   else if (ui.erro) tela.innerHTML = vazio('Não deu certo', esc(ui.erro.msg), botao('tentar', 'Tentar de novo', '', 'principal') + botao('ir', 'Voltar à coleção', 'data-tela="colecao"'));
@@ -941,6 +955,9 @@ function desenhar() {
   rotuloDesejos();
 }
 function ir(nome, arg = null) {
+  // Lembra se o deck ou o catálogo foi aberto pela Coleção, para o voltar levar de volta para lá
+  if ((nome === 'deck' || nome === 'precons') && ui.tela === 'colecao') ui.daColecao = true;
+  else if (nome === 'decks' || nome === 'colecao') ui.daColecao = false;
   if (nome === 'deck' && arg !== ui.arg) { ui.curva = null; ui.destaque = semDestaque(); }
   if (nome !== ui.tela || arg !== ui.arg) { ui.limite = 60; if (nome === 'fichario') ui.f = semFiltro(); }
   Object.assign(ui, { tela: nome, arg, erro: null });
@@ -1422,6 +1439,7 @@ const ACOES = {
   async 'confirmar-produto'() {
     const escolha = revisao.itens.filter(i => i.marcado);
     if (!escolha.length) return avisar('Marque ao menos uma carta.');
+    const ehPrecon = revisao.tipo === 'Commander Deck';
     if (revisao.soLista) {
       const novo = await criarDeck(revisao.nome);
       for (const i of escolha.filter(i => !i.vitrine)) porNoDeck(novo, revisao.cartas[i.id], i.q, i.secao);
@@ -1430,6 +1448,7 @@ const ACOES = {
     }
     const idAdicao = novoId(), cond = $('#p-cond').value, idioma = $('#p-idioma').value, finGeral = $('#p-fin').value, preco = numeroDecimal($('#p-preco').value);
     const deck = revisao.deDeck || $('#p-deck').checked ? await criarDeck(revisao.nome, revisao.tipo === 'Commander Deck' ? 'commander' : 'casual') : null;
+    if (deck && ehPrecon) deck.precon = true;
     // A carta de vitrine não faz parte do deck: vai para o fichário
     const local = !deck || escolha.some(i => i.vitrine) ? await destino($('#p-local').value) : null;
     const novos = escolha.map(i => {
@@ -1468,7 +1487,7 @@ const ACOES = {
       S.ultimoBackup = hoje(); await salvarMeta('ultimoBackup'); desenhar(); avisar('Backup gerado. Confira se o arquivo foi salvo.');
     }
   },
-  'atualizar-precos': () => tarefa('Atualizando preços…', async () => { await atualizarPrecos(); await atualizarDesejos(true); }),
+  'atualizar-precos': () => tarefa('Atualizando preços…', async () => { await atualizarPrecos(); await atualizarDesejos(true); await selados.atualizar(); }),
   'novo-deck'() {
     folha.innerHTML = `<div class="fechar">${botao('fechar', 'Fechar')}</div><h2 id="folha-titulo">Novo deck</h2>
       <div class="pilha">${botao('deck-branco', 'Deck em branco')}${botao('ir', 'Precon de Commander', 'data-tela="precons"', 'principal')}</div>`;
@@ -1593,7 +1612,7 @@ const ACOES = {
   async 'salvar-desejo'(dados) {
     const d = desejoPor(dados.id);
     const nivel = $('#d-nivel').value;
-    if (nivel === 'prioridade' && !cabeNaPrioridade(S.desejos, d)) return avisar(`A prioridade já tem ${MAX_PRIORIDADE} cartas. Passe uma para “Um dia”.`);
+    if (nivel === 'prioridade' && !cabeNaPrioridade([...S.desejos, ...selados.desejados()], d)) return avisar(`A prioridade já tem ${MAX_PRIORIDADE} cartas. Passe uma para “Um dia”.`);
     const mudancas = { nivel, versao: $('#d-versao').value, alvo: numeroDecimal($('#d-alvo').value), motivo: $('#d-motivo').value.trim(), deck: $('#d-deck').value.trim(), confirmado: hoje() };
     if ($('#d-carta')) mudancas.carta = $('#d-carta').value;
     const salvarDetalhes = async () => { Object.assign(d, mudancas); await salvarDesejos(); folha.close(); desenhar(); };
@@ -1601,7 +1620,7 @@ const ACOES = {
   },
   async nivel(dados) {
     const d = desejoPor(dados.id);
-    if (d.nivel === 'dia' && !cabeNaPrioridade(S.desejos, d)) return avisar(`A prioridade já tem ${MAX_PRIORIDADE} cartas. Passe uma para “Um dia”.`);
+    if (d.nivel === 'dia' && !cabeNaPrioridade([...S.desejos, ...selados.desejados()], d)) return avisar(`A prioridade já tem ${MAX_PRIORIDADE} cartas. Passe uma para “Um dia”.`);
     d.nivel = d.nivel === 'dia' ? 'prioridade' : 'dia'; d.confirmado = hoje();
     await salvarDesejos(); redesenhar();
   },
@@ -1638,6 +1657,9 @@ async function carregarEdicao(codigo) {
     throw e;
   }
 }
+const selados = criarSelados({ S, ui, folha, db, api, salvarMeta, botao, seletor, entrada, esc, dinheiro, dataBR, vazio, cabecalho, mais, avisar, abrirFolha, redesenhar: () => redesenhar(), desenhar: () => desenhar(), ir, tarefa });
+TELAS.selados = selados.tela;
+Object.assign(ACOES, selados.acoes);
 Object.assign(ACOES, criarScanner({
   S, db, salvar, salvarMeta, botao, chip, seletor, entrada, esc, dinheiro, arte, avisar, redesenhar: () => desenhar(), edicaoNum, FIN, nomeFin, COND, IDIOMA, locaisDo, localPadrao, mov,
   carregarEdicao, listaDeEdicoes: () => guardado('edicoes', api.edicoes),
@@ -1653,7 +1675,7 @@ document.addEventListener('click', async e => {
 let digitando;
 document.addEventListener('input', e => {
   if (e.target.id === 'h-texto') { ui.destaque.texto = e.target.value; return atrasDaFolha(); }
-  const alvo = { q: ['texto', resultadosBusca], 'q-edicao': ['textoEdicao', listaEdicoes], 'q-produto': ['textoProduto', listaProdutos], 'q-precon': ['textoPrecon', listaPrecons], 'filtro-texto': ['f', null], 'q-deck': ['textoDeck', buscaDeckHtml, '#res-deck'] }[e.target.id];
+  const alvo = { q: ['texto', resultadosBusca], 'q-edicao': ['textoEdicao', listaEdicoes], 'q-produto': ['textoProduto', listaProdutos], 'q-precon': ['textoPrecon', listaPrecons], 'q-selado': ['textoSelado', () => selados.resultados()], 'filtro-texto': ['f', null], 'q-deck': ['textoDeck', buscaDeckHtml, '#res-deck'] }[e.target.id];
   if (!alvo) return;
   if (alvo[0] === 'f') ui.f.texto = e.target.value; else ui[alvo[0]] = e.target.value;
   clearTimeout(digitando);
@@ -1693,6 +1715,8 @@ async function verificarPrecos() {
   try { if (S.lotes.length && (S.precosDe !== hoje() || S.lotes.some(l => S.cartas[l.carta]?.surge === undefined))) await atualizarPrecos(); }
   catch (e) { console.error(e); }
   await registrarPrecos().catch(console.error);
+  await selados.atualizar().catch(console.error);
+  redesenhar();
   await atualizarDesejos();
   redesenhar();
 }
