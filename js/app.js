@@ -217,7 +217,8 @@ const TELAS = {
     const r = resumo(S.lotes, S.cartas);
     const bloco = (id, nome, lotes) => {
       const x = resumo(lotes, S.cartas);
-      return `<button class="bloco" data-a="ir" data-tela="fichario" data-arg="${id}"><span><strong>${esc(nome)}</strong><span class="fraco num">${copias(x.n)} · ${dinheiro(x.usd)}</span></span></button>`;
+      const botaoBloco = `<button class="bloco" data-a="ir" data-tela="fichario" data-arg="${id}"><span><strong>${esc(nome)}</strong><span class="fraco num">${copias(x.n)} · ${dinheiro(x.usd)}</span></span></button>`;
+      return id === '*' ? botaoBloco : deslizavel(id, 'apagar-local', botaoBloco);
     };
     const listas = locaisDo('lista');
     return `${cabecalho('Coleção', '', botao('ir', 'Importar', 'data-tela="dados"') + botao('ir', 'Ajustes', 'data-tela="ajustes"'))}
@@ -229,7 +230,7 @@ const TELAS = {
           ${locaisDo('fichario').map(l => bloco(l.id, l.nome, S.lotes.filter(x => x.local === l.id))).join('')}
           ${!S.lotes.length ? vazio('Nenhuma carta ainda', 'Importe um CSV, procure pela busca ou adicione um produto pronto.', botao('ir', 'Importar', 'data-tela="dados"', 'principal') + botao('ir', 'Produtos prontos', 'data-tela="produtos"')) : ''}
           <div>${botao('novo-local', '+ Novo fichário', 'data-tipo="fichario"', 'principal')}</div></div>`
-        : `<div class="pilha">${listas.map(l => `<button class="bloco" data-a="ir" data-tela="lista" data-arg="${l.id}"><span><strong>${esc(l.nome)}</strong><span class="fraco num">${Object.keys(l.itens).length} cartas</span></span></button>`).join('') || vazio('Nenhuma lista ainda', 'Listas separam cartas sem contar como coleção.')}
+        : `<div class="pilha">${listas.map(l => deslizavel(l.id, 'apagar-local', `<button class="bloco" data-a="ir" data-tela="lista" data-arg="${l.id}"><span><strong>${esc(l.nome)}</strong><span class="fraco num">${Object.keys(l.itens).length} cartas</span></span></button>`)).join('') || vazio('Nenhuma lista ainda', 'Listas separam cartas sem contar como coleção.')}
           <div>${botao('novo-local', '+ Nova lista', 'data-tipo="lista"', 'principal')}</div></div>`}`;
   },
 
@@ -772,13 +773,16 @@ function listaProdutos() {
   return `<ul class="lista">${achados.slice(0, ui.limite).map(p => `<li><button class="item" data-a="produto" data-id="${esc(p.arquivo)}"><div><div>${esc(p.n)}</div><div class="fraco num">${p.s.toUpperCase()} · ${esc(p.tipo)} · ${dataBR(p.data)}</div></div></button></li>`).join('')}</ul>${mais(achados.length) || (achados.length ? '' : vazio('Nenhum produto', 'Tente outro tipo ou nome.'))}`;
 }
 
+// Empurrando a linha para a esquerda aparece o botão de apagar (rolagem nativa, sem código de toque)
+const deslizavel = (id, acao, bloco) => `<div class="desliza">${bloco}${botao(acao, 'Apagar', `data-id="${id}"`, 'apagar-lado')}</div>`;
+
 // Precons que a pessoa tem. Os criados antes desta aba não têm a marca: valem os de Commander que entraram na coleção.
 function meusPrecons() {
   const antigos = new Set(S.adicoes.map(a => a.deck));
   const meus = locaisDo('deck').filter(d => d.precon || (antigos.has(d.id) && d.formato === 'commander'));
   const blocos = meus.map(d => {
     const x = resumo(S.lotes.filter(l => l.local === d.id), S.cartas), total = d.itens.reduce((a, i) => a + i.q, 0);
-    return `<button class="bloco" data-a="ir" data-tela="deck" data-arg="${d.id}"><span><strong>${esc(d.nome)}</strong><span class="fraco num">${x.n} de ${total} cartas no deck · ${dinheiro(x.usd)}</span></span></button>`;
+    return deslizavel(d.id, 'apagar-precon', `<button class="bloco" data-a="ir" data-tela="deck" data-arg="${d.id}"><span><strong>${esc(d.nome)}</strong><span class="fraco num">${x.n} de ${total} cartas no deck · ${dinheiro(x.usd)}</span></span></button>`);
   }).join('');
   return `<div class="pilha">${blocos || vazio('Nenhum precon ainda', 'Os precons que você marcar como “Tenho o precon” aparecem aqui.')}
     <div>${botao('ir', '+ Adicionar precon', 'data-tela="precons"', 'principal')}</div></div>`;
@@ -1496,6 +1500,25 @@ const ACOES = {
   async 'deck-branco'() {
     const nome = prompt('Nome do deck')?.trim();
     if (nome) ir('deck', (await criarDeck(nome)).id);
+  },
+  'apagar-precon'(d) {
+    const nome = S.locais[d.id].nome, n = resumo(S.lotes.filter(l => l.local === d.id), S.cartas).n;
+    folha.innerHTML = `<div class="fechar">${botao('fechar', 'Cancelar')}</div><h2 id="folha-titulo">Apagar ${esc(nome)}</h2>
+      <div class="pilha">${n ? botao('precon-apagar-tudo', `Apagar o precon e ${copias(n)}`, `data-id="${d.id}"`, 'principal') : ''}
+      ${botao('precon-apagar-deck', n ? 'Apagar só o deck e guardar as cartas' : 'Apagar o deck', `data-id="${d.id}"`)}</div>
+      ${n ? '<p class="fraco">Apagando as cartas, elas saem da sua coleção e não dá para desfazer. Guardando, vão para o fichário.</p>' : ''}`;
+    abrirFolha(); folha.scrollTop = 0;
+  },
+  async 'precon-apagar-deck'(d) { if (!S.locais[d.id]) return; folha.close(); await apagarDeck(d.id); desenhar(); avisar('Deck apagado'); },
+  async 'precon-apagar-tudo'(d) {
+    if (!S.locais[d.id]) return;
+    folha.close();
+    const dentro = S.lotes.filter(l => l.local === d.id), saem = new Set(dentro.map(l => l.id));
+    // O registro em “Adições em bloco” só fica se ainda sobrar carta dele em outro lugar
+    S.adicoes = S.adicoes.filter(a => a.deck !== d.id || S.lotes.some(l => l.origem === a.id && !saem.has(l.id)));
+    delete S.locais[d.id];
+    await salvar({ apagar: [...saem], movimentos: dentro.map(l => mov('saida', l, l.q)), meta: { locais: S.locais, adicoes: S.adicoes } });
+    desenhar(); avisar('Precon apagado');
   },
   async 'apagar-deck'(d) {
     if (!confirm(`Apagar o deck “${S.locais[d.id].nome}”? As cópias guardadas nele voltam para o fichário.`)) return;
