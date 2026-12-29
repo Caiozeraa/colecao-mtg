@@ -1,9 +1,10 @@
+import { perguntar } from './perguntar.js';
 // Produtos selados na lista de desejos: preço em US$ do tcgcsv (arquivo diário) ou digitado.
 import { numeroDecimal } from './csv.js';
 import { hoje, novoId, semAcento, precoSelado, seladoNoAlvo, anotarPreco, parado, variacao, cabeNaPrioridade, MAX_PRIORIDADE } from './modelo.js';
 
 export function criarSelados(app) {
-  const { S, ui, folha, db, salvarMeta, botao, seletor, entrada, esc, dinheiro, dataBR, vazio, cabecalho, mais, avisar, abrirFolha, redesenhar, desenhar, ir, tarefa, api } = app;
+  const { S, ui, folha, db, salvarMeta, botao, seletor, entrada, esc, dinheiro, dataBR, vazio, cabecalho, mais, avisar, abrirFolha, redesenhar, desenhar, ir, tarefa, api, deslizavel } = app;
   let catalogo = null; // { em, itens: [{ i, n, g, p }], porId }
 
   const desejados = () => S.selados.filter(s => !s.comprado);
@@ -45,14 +46,14 @@ export function criarSelados(app) {
   function item(s) {
     const dados = `data-id="${s.id}"`, agora = precoSelado(s);
     const link = s.link?.startsWith('https://') ? s.link : s.tp ? 'https://www.tcgplayer.com/product/' + s.tp : '';
-    return `<div class="desejo">
+    return deslizavel(s.id, 'selado-remover', `<div class="desejo">
       <button class="item" data-a="selado-detalhes" ${dados}><div><div>${esc(s.nome)}</div><div class="fraco">Produto selado</div></div></button>
       <div class="num">${precoHtml(s)}</div>
       <div class="fraco num">${seladoNoAlvo(s) ? '<strong class="alvo-ok">★ No alvo</strong> · ' : ''}Alvo: ${s.alvo == null ? 'não definido' : dinheiro(s.alvo, s.moeda)} · desde ${dataBR(s.data)}${agora ? ` · preço de ${dataBR(agora.data)}` : ''}
         ${s.motivo ? '<br>Motivo: ' + esc(s.motivo) : ''}${link ? `<br><a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Ver na loja</a>` : ''}</div>
       ${parado(s) ? `<p class="nota">⏳ Parada há mais de 6 meses. Ainda quer? ${botao('selado-ainda', 'Sim, ainda quero', dados)}</p>` : ''}
       <div class="linha">${botao('selado-comprei', 'Comprei', dados, 'principal')}${botao('selado-detalhes', 'Detalhes', dados)}
-        ${botao('selado-nivel', s.nivel === 'prioridade' ? '↓ Um dia' : '↑ Prioridade', dados)}${botao('selado-remover', 'Remover', dados)}</div></div>`;
+        ${botao('selado-nivel', s.nivel === 'prioridade' ? '↓ Um dia' : '↑ Prioridade', dados)}${botao('selado-remover', 'Remover', dados)}</div></div>`);
   }
 
   const grupo = nivel => desejados().filter(s => s.nivel === nivel).sort((a, b) => seladoNoAlvo(b) - seladoNoAlvo(a) || b.data.localeCompare(a.data)).map(item).join('');
@@ -111,7 +112,7 @@ export function criarSelados(app) {
       anotarPreco(s, x.p, catalogo.em); await salvar();
     },
     async 'selado-escrever'() {
-      const nome = prompt('Nome do produto', ui.textoSelado || '')?.trim();
+      const nome = await perguntar('Nome do produto', ui.textoSelado || '');
       if (!nome) return;
       const s = await incluir({ tp: null, nome, moeda: S.ajustes.moeda === 'USD' ? 'USD' : 'BRL' });
       if (s) { ir('desejos'); detalhes(s.id); }

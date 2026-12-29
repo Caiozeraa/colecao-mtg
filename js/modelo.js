@@ -408,3 +408,35 @@ export function validarBackup(d) {
   if (['desejos', 'selados', 'adicoes', 'estrelas'].some(k => k in meta && !Array.isArray(meta[k]))) recusar();
   return { lotes: d.lotes, cartas: d.cartas, meta, movimentos };
 }
+
+/* ---------- preços no Brasil, digitados por quem usa ---------- */
+export const DIAS_PRECO_ANTIGO = 30;
+// Anotações de uma carta, por acabamento. O formato antigo (um valor só) vale para o primeiro acabamento.
+export const notasDe = (liga, carta) => { const n = liga[carta.id]; return !n ? {} : 'v' in n ? { [carta.fin[0]]: n } : n; };
+export const precoAntigo = (nota, dia = hoje()) => nota.d < diasAntes(dia, DIAS_PRECO_ANTIGO);
+// Sem acabamento definido, vale o mais barato dos anotados
+export function notaDe(liga, carta, fin) {
+  if (!carta) return null;
+  const n = notasDe(liga, carta);
+  return fin ? n[fin] || null : Object.values(n).sort((a, b) => a.v - b.v)[0] || null;
+}
+// Soma só o que foi digitado, e diz quantas cópias entraram na conta. Nada é convertido do dólar.
+// Terrenos básicos ficam de fora, para um precon poder ficar completo.
+export const basico = c => /^Basic/.test(c?.t || '');
+export function somaReais(itens, liga, cartas, dia = hoje()) {
+  let centavos = 0, com = 0, n = 0, antigas = 0;
+  for (const i of itens) {
+    if (basico(cartas[i.carta])) continue;
+    n += i.q;
+    const nota = notaDe(liga, cartas[i.carta], i.fin);
+    if (!nota) continue;
+    com += i.q; centavos += Math.round(nota.v * 100) * i.q;
+    if (precoAntigo(nota, dia)) antigas += i.q;
+  }
+  return { total: centavos / 100, com, n, antigas };
+}
+// O preço fechado contra a soma das cartas separadas. Com cartas sem preço, só dá para concluir num sentido.
+export function valeFechado(soma, fechado) {
+  if (soma.total > fechado) return 'fechado';
+  return soma.com < soma.n ? 'incompleto' : soma.total < fechado ? 'separadas' : 'igual';
+}

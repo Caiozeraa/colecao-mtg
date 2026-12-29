@@ -285,3 +285,19 @@ dialog#grafico { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dv
 .com-limpar input::-webkit-search-cancel-button { display: none; }
 .limpar { position: absolute; right: .25rem; top: 50%; transform: translateY(-50%); width: 2.75rem; height: 2.75rem; background: none; border: 0; color: var(--texto-2); font-size: 1.1rem; }
 .limpar[hidden] { display: none; }
+
+/* Preços em reais */
+.reais { font-size: .8rem; color: var(--texto); }
+.legenda .reais { white-space: nowrap; }
+.resumo-reais { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.preencher { display: flex; gap: .6rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--linhas); }
+.preencher .arte { width: 3rem; flex: none; }
+.preencher .quem { flex: 1; min-width: 0; }
+.preencher a { color: var(--destaque); font-size: .875rem; display: inline-block; padding: .35rem 0; }
+.preencher .valor { width: 6.5rem; flex: none; display: flex; flex-direction: column; gap: .35rem; }
+.preencher .valor .botao { font-size: .8rem; padding: 0 .4rem; }
+
+.desliza > .desejo { flex: 0 0 100%; min-width: 0; margin: 0; }
+.desliza:has(> .desejo) { margin-bottom: .75rem; }
+dialog.pergunta { width: min(22rem, calc(100% - 2rem)); margin: 18vh auto auto; padding: 1rem; }
+dialog.pergunta .linha { justify-content: flex-end; margin-top: .75rem; }

@@ -49,3 +49,20 @@ document.addEventListener('click', e => {
   engolirClique = false;
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
+
+// Voltar: puxar da borda esquerda para a direita faz o mesmo que o botão "Voltar" ou "Fechar".
+let borda = null;
+document.addEventListener('touchstart', e => {
+  const { clientX: x, clientY: y } = e.touches[0];
+  borda = x <= 28 && e.touches.length === 1 ? { x, y } : null;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (!borda) return;
+  const dx = e.changedTouches[0].clientX - borda.x, dy = e.changedTouches[0].clientY - borda.y;
+  borda = null;
+  if (dx < 70 || dx < 2 * Math.abs(dy) || document.querySelector('#scanner[open]')) return;
+  const pergunta = document.querySelector('dialog.pergunta[open] .botao');
+  const aberta = document.querySelector('#folha[open] .fechar .botao, #grafico[open] [data-a="grafico-fechar"]');
+  const folha = document.querySelector('#folha[open], #grafico[open]');
+  (pergunta || aberta || (folha ? null : document.querySelector('main .topo [data-a="ir"]')))?.click();
+});
