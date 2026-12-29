@@ -95,6 +95,14 @@ const mais = total => total > ui.limite ? `<p class="linha centro">${botao('mais
 const mapaEdicoes = () => Object.fromEntries(S.lotes.map(l => [S.cartas[l.carta].s, S.cartas[l.carta].sn]).sort((a, b) => a[1].localeCompare(b[1])));
 
 /* ---------- telas ---------- */
+// Nome fixo: salvando na mesma pasta, dá para substituir o backup anterior
+const ARQUIVO_BACKUP = 'colecao-backup.json';
+function backupHtml() {
+  return `<h2>Backup completo</h2>
+    <p class="fraco">${S.ultimoBackup ? 'Último backup: ' + dataBR(S.ultimoBackup) : 'Nenhum backup feito.'}</p>
+    <p class="fraco">O backup é o arquivo ${ARQUIVO_BACKUP}. No iPhone, escolha “Salvar em Arquivos” e lembre a pasta. Para atualizar, salve na mesma pasta e escolha substituir.</p>
+    <div class="pilha">${botao('backup', S.ultimoBackup ? 'Atualizar backup' : 'Salvar backup', '', 'principal')}${botao('restaurar', 'Restaurar backup')}</div>`;
+}
 function aviso_backup() {
   return lembrarBackup(S.lotes.length + S.desejos.length + S.selados.length + locaisDo('deck').length > 0, S.ultimoBackup) ? `<div class="alerta">${S.ultimoBackup ? 'Seu último backup tem mais de 30 dias.' : 'Você ainda não fez backup.'} ${botao('backup', 'Fazer backup')}</div>` : '';
 }
@@ -223,7 +231,7 @@ const TELAS = {
 
   inicio() {
     if (!S.comecou && !S.lotes.length) return TELAS.primeiro();
-    const topo = `${cabecalho('Início', '', botao('ir', 'Importar', 'data-tela="dados"') + botao('ir', 'Ajustes', 'data-tela="ajustes"'))}${avisoAlvo(true)}${aviso_backup()}`;
+    const topo = `${cabecalho('Início', '', botao('ir', 'Backup', 'data-tela="dados"') + botao('ir', 'Ajustes', 'data-tela="ajustes"'))}${avisoAlvo(true)}${aviso_backup()}`;
     if (!S.lotes.length) return topo + vazio('Nenhuma carta ainda', 'O valor e o que mudou aparecem aqui depois que você adicionar cartas.', botao('ir', 'Importar', 'data-tela="dados"', 'principal') + botao('ir', 'Buscar carta', 'data-tela="busca"'));
     const r = resumo(S.lotes, S.cartas);
     return `${topo}
@@ -244,7 +252,7 @@ const TELAS = {
       return id === '*' ? botaoBloco : deslizavel(id, 'apagar-local', botaoBloco);
     };
     const listas = locaisDo('lista');
-    return `${cabecalho('Coleção', '', botao('ir', 'Importar', 'data-tela="dados"') + botao('ir', 'Ajustes', 'data-tela="ajustes"'))}
+    return `${cabecalho('Coleção', '', botao('ir', 'Backup', 'data-tela="dados"') + botao('ir', 'Ajustes', 'data-tela="ajustes"'))}
       <div class="total num">${dinheiro(r.usd)}</div>
       <p class="fraco">${copias(r.n)}${S.precosDe ? ' · preços de ' + dataBR(S.precosDe) : ''}${r.semPreco ? ` · ${r.semPreco} sem preço` : ''}</p>
       ${S.lotes.length ? resumoReais(S.lotes, '*') : ''}
@@ -339,11 +347,10 @@ const TELAS = {
         <div><div class="num">${i.q}× ${esc(i.nome)}</div><div class="fraco">${i.foil ? 'Foil' : 'Normal'}${i.vitrine ? ' · carta de vitrine' : ''}</div></div></label></li>`).join('')}</ul>`;
   },
 
-  dados: () => `${cabecalho('Importar e exportar', 'colecao')}
+  dados: () => `${cabecalho('Backup e arquivos', 'colecao')}
+    ${backupHtml()}
     <h2>Importar</h2><div class="pilha">${botao('arquivo', 'Escolher CSV (ManaBox ou Moxfield)', '', 'principal')}</div>
     <h2>Exportar</h2><div class="pilha">${botao('exportar', 'CSV no formato ManaBox', 'data-f="manabox"')}${botao('exportar', 'CSV no formato Moxfield', 'data-f="moxfield"')}</div>
-    <h2>Backup completo</h2><p class="fraco">${S.ultimoBackup ? 'Último backup: ' + dataBR(S.ultimoBackup) : 'Nenhum backup feito.'}</p>
-    <div class="pilha">${botao('backup', 'Salvar backup (JSON)', '', 'principal')}${botao('restaurar', 'Restaurar backup')}</div>
     <h2>Adições em bloco</h2>${S.adicoes.length ? `<ul class="lista">${[...S.adicoes].reverse().map(a => `<li class="par"><div class="item"><div><div>${esc(a.nome)}</div><div class="fraco num">${dataBR(a.data)} · ${copias(a.copias)}${a.preco ? ' · ' + dinheiro(a.preco.v, a.preco.moeda) : ''}</div></div></div>${botao('desfazer', 'Desfazer', `data-id="${a.id}"`)}</li>`).join('')}</ul>` : '<p class="fraco">Importações e produtos adicionados aparecem aqui e podem ser desfeitos.</p>'}`,
 
   revisarCsv() {
@@ -362,6 +369,7 @@ const TELAS = {
   },
 
   ajustes: () => `${cabecalho('Ajustes', 'colecao')}
+    ${backupHtml()}
     <h2>Ao adicionar com “+”</h2>
     ${seletor('a-fin', 'Acabamento', FIN, S.ajustes.fin)}${seletor('a-cond', 'Condição', COND, S.ajustes.cond)}${seletor('a-idioma', 'Idioma da carta', IDIOMA, S.ajustes.idioma)}
     ${seletor('a-local', 'Fichário', Object.fromEntries(locaisDo('fichario').map(l => [l.id, l.nome])), S.ajustes.local)}
@@ -816,7 +824,7 @@ function listaProdutos() {
 
 // Empurrando a linha para a esquerda aparece o botão de apagar (gesto em deslizar.js)
 // Sempre igual ao número do cache em sw.js (há um teste para isso)
-const VERSAO_APP = '30';
+const VERSAO_APP = '31';
 const LIXEIRA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
 const deslizavel = (id, acao, bloco, chave = 'id') => `<div class="desliza">${bloco}${botao(acao, LIXEIRA, `data-${chave}="${id}" aria-label="Apagar"`, 'apagar-lado')}</div>`;
 
@@ -1586,7 +1594,7 @@ const ACOES = {
     await baixar(`colecao-${d.f}-${hoje()}.csv`, texto, 'text/csv');
   },
   async backup() {
-    if (await baixar(`colecao-backup-${hoje()}.json`, await montarBackup(), 'application/json')) {
+    if (await baixar(ARQUIVO_BACKUP, await montarBackup(), 'application/json')) {
       S.ultimoBackup = hoje(); await salvarMeta('ultimoBackup'); desenhar(); avisar('Backup gerado. Confira se o arquivo foi salvo.');
     }
   },
